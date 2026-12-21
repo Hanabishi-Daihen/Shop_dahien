@@ -178,6 +178,7 @@
           <button class="chip" data-f="unpaid" type="button">ค้างจ่ายส่วนต่าง</button>
           <button class="chip" data-f="ยกเลิก" type="button">ยกเลิก</button>
           <input class="input" id="oSearch" type="search" placeholder="ค้นหาชื่อ / เมนู">
+          <button class="btn btn-danger btn-sm hidden" id="btnDeleteCancelled" type="button"><i class="fa-solid fa-trash-can"></i> <span></span></button>
         </div>
         <div class="orders" id="orders"></div>
       </section>
@@ -347,6 +348,11 @@
         var k = a.day === b.day ? a.queue - b.queue : (a.day < b.day ? -1 : 1);
         return ra === 0 ? k : -k;
       });
+      var cancelled = list.filter(function (o) { return o.status === 'ยกเลิก'; });
+      A.visibleCancelled = cancelled.map(function (o) { return o.id; });
+      var bulk = $('btnDeleteCancelled');
+      bulk.classList.toggle('hidden', A.filter !== 'ยกเลิก' || !cancelled.length);
+      bulk.querySelector('span').textContent = 'ลบออเดอร์ที่ยกเลิกทั้งหมด (' + cancelled.length + ')';
       if (!list.length) { $('orders').innerHTML = '<div class="empty"><i class="fa-solid fa-mug-saucer"></i>ไม่มีออเดอร์</div>'; return; }
       $('orders').innerHTML = list.map(function (o) {
         var cls = o.status === 'เสร็จแล้ว' ? 'done' : o.status === 'ยกเลิก' ? 'cancel' : '';
@@ -363,7 +369,8 @@
         var stBtn = o.status === 'รอทำ'
           ? '<button class="btn btn-sm" data-a="status" data-v="เสร็จแล้ว" type="button"' + busy + '><i class="fa-solid fa-check"></i> ทำเสร็จแล้ว</button>' +
             '<button class="btn btn-danger btn-sm" data-a="status" data-v="ยกเลิก" type="button" style="flex:none"' + busy + ' aria-label="ยกเลิกออเดอร์"><i class="fa-solid fa-ban"></i></button>'
-          : '<button class="btn btn-ghost btn-sm" data-a="status" data-v="รอทำ" type="button"' + busy + '><i class="fa-solid fa-rotate-left"></i> กลับเป็นรอทำ</button>';
+          : '<button class="btn btn-ghost btn-sm" data-a="status" data-v="รอทำ" type="button"' + busy + '><i class="fa-solid fa-rotate-left"></i> กลับเป็นรอทำ</button>' +
+            (o.status === 'ยกเลิก' ? '<button class="btn btn-danger btn-sm" data-a="delete" type="button" style="flex:none"' + busy + '><i class="fa-solid fa-trash-can"></i> ลบ</button>' : '');
         var payPill = o.extra > 0 ? (o.pay === 'จ่ายแล้ว' ? '<span class="pill pill-ok">จ่ายแล้ว</span>' : '<span class="pill pill-warn">ยังไม่จ่าย</span>') : '';
         return '<article class="oc ' + cls + '" data-id="' + esc(o.id) + '">' +
           '<div class="h"><div class="q">#' + o.queue + '<small>' + (multi ? esc(o.day.slice(8) + '/' + o.day.slice(5, 7)) + ' ' : '') + esc(o.time) + '</small></div>' +
@@ -452,10 +459,35 @@
         }).catch(function (err) { toast(errMsg(err), true); })
           .then(function () { delete A.busy[id]; renderOrders(); });
       };
+      if (field === 'delete') {
+        return confirmDelete([id], 'ลบออเดอร์คิว #' + (o ? o.queue : '') + ' (' + (o ? o.name : '') + ')?');
+      }
       if (field === 'status' && value === 'ยกเลิก') {
         Swal.fire({ icon: 'warning', title: 'ยกเลิกออเดอร์คิว #' + (o ? o.queue : '') + '?', text: o ? o.name : '', showCancelButton: true, confirmButtonText: 'ยกเลิกออเดอร์', cancelButtonText: 'ไม่ใช่', confirmButtonColor: '#d64545' })
           .then(function (r) { if (r.isConfirmed) go(); });
       } else go();
+    });
+
+    // ── ลบออเดอร์ที่ยกเลิก ──
+    function confirmDelete(ids, title) {
+      return Swal.fire({
+        icon: 'warning', title: title,
+        html: 'ออเดอร์จะถูก<b>ลบออกจากชีตถาวร</b> และจะไม่นับในรายงาน<br><small style="color:#8a7f76">(ถ้าลบผิด กู้คืนได้จากประวัติเวอร์ชันของ Google Sheets)</small>',
+        showCancelButton: true, confirmButtonText: '<i class="fa-solid fa-trash-can"></i> ลบถาวร', cancelButtonText: 'ไม่ลบ', confirmButtonColor: '#d64545', focusCancel: true
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        ids.forEach(function (id) { A.busy[id] = true; });
+        renderOrders();
+        return run('adminDeleteOrders', A.token, ids).then(function (res) {
+          toast('ลบแล้ว ' + res.deleted + ' ออเดอร์' + (res.skipped ? ' (ข้าม ' + res.skipped + ' ที่ไม่ได้ยกเลิก)' : ''));
+          return load(true);
+        }).catch(function (e) { toast(errMsg(e), true); })
+          .then(function () { ids.forEach(function (id) { delete A.busy[id]; }); renderOrders(); });
+      });
+    }
+    $('btnDeleteCancelled').addEventListener('click', function () {
+      var ids = (A.visibleCancelled || []).slice();   // ตรงกับที่เห็นบนจอ (รวมผลการค้นหา)
+      if (ids.length) confirmDelete(ids, 'ลบออเดอร์ที่ยกเลิกทั้งหมด ' + ids.length + ' รายการ?');
     });
 
     // ── PDF / พิมพ์ ──

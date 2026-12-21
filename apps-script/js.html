@@ -26,7 +26,10 @@
       st_new: 'รอทำ', st_done: 'เสร็จแล้ว', st_cancel: 'ยกเลิก', ahead: 'มีคิวก่อนหน้าอีก {n} คิว', preparing: 'กำลังเตรียมเครื่องดื่มของคุณ',
       ready: 'มารับเครื่องดื่มได้เลย ☕', cancelled: 'ออเดอร์นี้ถูกยกเลิก', extraStatus: 'ส่วนต่าง {m} · {p}', paid: 'จ่ายแล้ว', unpaid: 'ยังไม่จ่าย',
       loadFailed: 'โหลดเมนูไม่สำเร็จ', retry: 'ลองใหม่', error: 'เกิดข้อผิดพลาด',
-      money: '{n} บาท', moneyHtml: '{n} <small>บาท</small>', badge: '+{n} บาท'
+      money: '{n} บาท', moneyHtml: '{n} <small>บาท</small>', badge: '+{n} บาท',
+      myOrders: 'ออเดอร์ของฉัน', myOrdersHint: 'ออเดอร์ที่สั่งจากเครื่องนี้', myOrdersEmpty: 'ยังไม่มีออเดอร์ที่สั่งจากเครื่องนี้',
+      refresh: 'รีเฟรช', reorder: 'สั่งอีกครั้ง', reordered: 'เพิ่มรายการเดิมลงตะกร้าแล้ว', reorderSome: 'บางเมนูหมดแล้ว เพิ่มเฉพาะที่ยังมี',
+      reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…'
     },
     en: {
       cart: 'Cart', close: 'Close', clear: 'Clear search', search: 'Search menu', searchPh: 'Search e.g. latte, green tea',
@@ -50,7 +53,10 @@
       st_new: 'Waiting', st_done: 'Ready', st_cancel: 'Cancelled', ahead: '{n} order(s) ahead of you', preparing: 'Your drink is being prepared',
       ready: 'Your drink is ready for pickup ☕', cancelled: 'This order was cancelled', extraStatus: 'Extra {m} · {p}', paid: 'Paid', unpaid: 'Not paid',
       loadFailed: 'Could not load the menu', retry: 'Try again', error: 'Something went wrong',
-      money: '฿{n}', moneyHtml: '<small>฿</small>{n}', badge: '+฿{n}'
+      money: '฿{n}', moneyHtml: '<small>฿</small>{n}', badge: '+฿{n}',
+      myOrders: 'My orders', myOrdersHint: 'Orders placed from this device', myOrdersEmpty: 'No orders from this device yet',
+      refresh: 'Refresh', reorder: 'Order again', reordered: 'Added the same items to your cart', reorderSome: 'Some items are sold out — added the rest',
+      reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…'
     },
     ja: {
       cart: 'カート', close: '閉じる', clear: '検索をクリア', search: 'メニュー検索', searchPh: 'メニューを検索（例：ラテ、緑茶）',
@@ -74,7 +80,10 @@
       st_new: '準備待ち', st_done: '完成', st_cancel: 'キャンセル', ahead: 'お客様の前に{n}件の注文があります', preparing: 'ドリンクを準備しています',
       ready: 'ドリンクができました。お受け取りください ☕', cancelled: 'この注文はキャンセルされました', extraStatus: '差額 {m} · {p}', paid: '支払い済み', unpaid: '未払い',
       loadFailed: 'メニューを読み込めませんでした', retry: '再読み込み', error: 'エラーが発生しました',
-      money: '{n}バーツ', moneyHtml: '{n} <small>バーツ</small>', badge: '+{n}バーツ'
+      money: '{n}バーツ', moneyHtml: '{n} <small>バーツ</small>', badge: '+{n}バーツ',
+      myOrders: '注文履歴', myOrdersHint: 'この端末からのご注文', myOrdersEmpty: 'この端末からの注文はまだありません',
+      refresh: '更新', reorder: 'もう一度注文', reordered: '同じ商品をカートに追加しました', reorderSome: '一部の商品は売り切れのため、残りを追加しました',
+      reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…'
     }
   };
   var UNITS = {
@@ -84,13 +93,15 @@
   var STATUS_KEY = { 'รอทำ': 'st_new', 'เสร็จแล้ว': 'st_done', 'ยกเลิก': 'st_cancel' };
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 สถานะของหน้า ▰▱▰▱▰▱▰▱▰▱
-  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', LAST_KEY = 'last_order_v2', LANG_KEY = 'lang_v1', MAX_QTY = 20;
+  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', MY_KEY = 'my_orders_v1', LANG_KEY = 'lang_v1', MAX_QTY = 20;
   var S = {
     settings: window.__CFG__ || { budget: 0, shopOpen: true },
     products: [], byId: {}, categories: [], catMap: {},
     cat: '', q: '',
     picks: {},                 // id -> { sweet, qty } ที่เลือกบนการ์ด
     cart: readJson(CART_KEY, []),
+    my: readJson(MY_KEY, []),    // [{ id, key, day, queue }] ออเดอร์ที่สั่งจากเครื่องนี้ (ล่าสุดก่อน)
+    myOrders: null, myLoading: false,
     lang: detectLang(),
     loading: true, submitting: false
   };
@@ -186,8 +197,9 @@
     S.lang = lang;
     try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
     clearTimeout(toastTimer); $('toast').className = 'toast';
-    applyStatic(); renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyQueue();
+    applyStatic(); renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyBtn();
     if ($('drawer').classList.contains('show')) renderDrawer();
+    if ($('ordersDrawer').classList.contains('show')) renderMyOrders();
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 แบนเนอร์ / ร้านปิด ▰▱▰▱▰▱▰▱▰▱
@@ -317,7 +329,7 @@
 
   function renderCartBar(bump) {
     var v = cartView(), n = v.t.qty;
-    $('cartbar').classList.toggle('show', n > 0 && !$('drawer').classList.contains('show'));
+    $('cartbar').classList.toggle('show', n > 0 && !$('drawer').classList.contains('show') && !$('ordersDrawer').classList.contains('show'));
     $('cbCount').textContent = n;
     $('cbTotal').textContent = money(v.t.sub);
     $('cbExtra').textContent = S.settings.budget > 0
@@ -415,10 +427,11 @@
     run('placeOrder', payload).then(function (res) {
       S.cart = []; saveCart();
       saveJson(CUSTOMER_KEY, { name: payload.name, phone: payload.phone });
-      saveJson(LAST_KEY, { id: res.id, queue: res.queue, day: today() });
+      S.my = [{ id: res.id, key: res.key, day: res.day, queue: res.queue }].concat(S.my.filter(function (x) { return x.id !== res.id; })).slice(0, 30);
+      saveJson(MY_KEY, S.my);
       $('fNote').value = '';
       S.submitting = false;
-      closeDrawer(); renderCartBar(); renderMyQueue();
+      closeDrawer(); renderCartBar(); renderMyBtn();
       var lines = res.items.map(function (it) {
         var p = S.byId[it.id], nm = p ? pname(p) : it.name;
         return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0"><span>' + esc(nm) +
@@ -432,8 +445,8 @@
         html: '<div style="color:#8a7f76">' + esc(t('yourQueue')) + '</div><div class="q-big">#' + res.queue + '</div>' +
           '<div style="color:#8a7f76;font-size:13px;margin-bottom:10px">' + esc(t('orderNo', { id: res.id })) + '</div>' +
           '<div style="text-align:left;border-top:1px dashed #ece6de;padding-top:8px">' + lines + '</div>' + pay,
-        confirmButtonText: t('ok')
-      });
+        confirmButtonText: t('ok'), showDenyButton: true, denyButtonText: t('viewMyOrders'), denyButtonColor: '#8a7f76'
+      }).then(function (r) { if (r.isDenied) openMyOrders(); });
     }).catch(function (e) {
       S.submitting = false; renderDrawer();
       var info = errInfo(e);
@@ -442,29 +455,106 @@
     });
   }
 
-  // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 คิวของฉัน ▰▱▰▱▰▱▰▱▰▱
-  function renderMyQueue() {
-    var last = readJson(LAST_KEY, null), b = $('btnMyQueue');
-    var show = last && last.day === today();
-    b.classList.toggle('show', !!show);
-    if (show) b.querySelector('span').innerHTML = '<span class="t">' + esc(t('queue', { q: '' }).replace('#', '').trim()) + ' </span>#' + esc(last.queue);
+  // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ออเดอร์ของฉัน ▰▱▰▱▰▱▰▱▰▱
+  function renderMyBtn() {
+    var b = $('btnMyQueue'), n = S.my.filter(function (x) { return x.day === today(); }).length;
+    b.classList.toggle('show', S.my.length > 0);
+    b.querySelector('span').innerHTML = '<span class="t">' + esc(t('myOrders')) + '</span>' + (n ? '<span class="myq-n">' + n + '</span>' : '');
+    b.setAttribute('aria-label', t('myOrders'));
   }
 
-  function checkMyQueue() {
-    var last = readJson(LAST_KEY, null);
-    if (!last) return;
-    Swal.fire({ title: t('checking'), didOpen: function () { Swal.showLoading(); } });
-    run('getOrderStatus', last.id, S.lang).then(function (r) {
-      var key = STATUS_KEY[r.status] || 'st_new';
-      var icon = key === 'st_done' ? 'success' : key === 'st_cancel' ? 'error' : 'info';
-      var sub = key === 'st_new' ? (r.queueAhead > 0 ? t('ahead', { n: r.queueAhead }) : t('preparing')) :
-        key === 'st_done' ? t('ready') : t('cancelled');
-      Swal.fire({
-        icon: icon, title: t('queue', { q: r.queue }) + ' · ' + t(key), text: sub,
-        footer: r.extra > 0 ? esc(t('extraStatus', { m: money(r.extra), p: r.pay === 'จ่ายแล้ว' ? t('paid') : t('unpaid') })) : '',
-        confirmButtonText: t('ok')
-      });
-    }).catch(function (e) { Swal.fire({ icon: 'error', title: t('checkFailed'), text: errInfo(e).msg, confirmButtonText: t('close') }); });
+  function statusPill(st) {
+    var k = STATUS_KEY[st] || 'st_new';
+    return '<span class="pill ' + (k === 'st_new' ? 'pill-warn' : k === 'st_done' ? 'pill-ok' : '') + '">' + esc(t(k)) + '</span>';
+  }
+
+  function dayLabel(d) {
+    if (d === today()) return t('today');
+    var p = String(d).split('-');
+    return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) : d;
+  }
+
+  function renderMyOrders() {
+    var box = $('myOrdersList');
+    if (S.myOrders == null) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-spinner fa-spin"></i>' + esc(t('loading')) + '</div>'; return; }
+    if (!S.myOrders.length) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-receipt"></i>' + esc(t('myOrdersEmpty')) + '</div>'; return; }
+    box.innerHTML = S.myOrders.map(function (o) {
+      var k = STATUS_KEY[o.status] || 'st_new';
+      var sub = k === 'st_new' ? (o.queueAhead > 0 ? t('ahead', { n: o.queueAhead }) : t('preparing')) : k === 'st_done' ? t('ready') : t('cancelled');
+      var items = o.items.map(function (it) {
+        var p = S.byId[it.id];
+        return '<li><span>' + esc(p ? pname(p) : it.name) + (it.sweet !== '' ? ' <span class="sw">' + esc(t('sweet', { s: it.sweet })) + '</span>' : '') +
+          ' × ' + it.qty + '</span><span>' + esc(money(it.subtotal)) + '</span></li>';
+      }).join('');
+      var payLine = o.extra > 0
+        ? '<span>' + esc(t('diff', { n: money(o.extra) })) + ' <span class="pill ' + (o.pay === 'จ่ายแล้ว' ? 'pill-ok' : 'pill-warn') + '">' + esc(o.pay === 'จ่ายแล้ว' ? t('paid') : t('unpaid')) + '</span></span>'
+        : (S.settings.budget > 0 ? '<span class="pill pill-ok">' + esc(t('inBudget')) + '</span>' : '');
+      return '<article class="mo mo-' + k + '">' +
+        '<div class="mo-h"><div class="mo-q">#' + o.queue + '<small>' + esc(dayLabel(o.day)) + ' ' + esc(o.time) + '</small></div>' +
+        '<div class="mo-s">' + statusPill(o.status) + '<small>' + esc(sub) + '</small></div></div>' +
+        '<ul>' + items + '</ul>' +
+        (o.note ? '<div class="mo-note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
+        '<div class="mo-f"><span><b>' + esc(t('orderTotal', { m: money(o.total) })) + '</b></span>' + payLine + '</div>' +
+        '<button type="button" class="btn btn-ghost btn-sm btn-block" data-act="reorder" data-id="' + esc(o.id) + '"' + (S.settings.shopOpen ? '' : ' disabled') + '>' +
+        '<i class="fa-solid fa-rotate-right"></i> ' + esc(t('reorder')) + '</button></article>';
+    }).join('') + '<p class="mo-hint"><i class="fa-solid fa-mobile-screen"></i> ' + esc(t('myOrdersHint')) + '</p>';
+  }
+
+  function loadMyOrders() {
+    if (!S.my.length) { S.myOrders = []; renderMyOrders(); return Promise.resolve(); }
+    S.myLoading = true;
+    return run('getMyOrders', S.my.map(function (x) { return { id: x.id, key: x.key }; })).then(function (r) {
+      // ออเดอร์ที่แอดมินลบไปแล้ว (หรือหาไม่เจอ) เอาออกจากรายการในเครื่อง
+      if (r.missing && r.missing.length) {
+        S.my = S.my.filter(function (x) { return r.missing.indexOf(x.id) < 0; });
+        saveJson(MY_KEY, S.my); renderMyBtn();
+      }
+      S.myOrders = r.orders;
+      renderMyOrders();
+    }).catch(function (e) {
+      $('myOrdersList').innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-triangle-exclamation"></i>' + esc(t('checkFailed')) + '<br><small>' + esc(errInfo(e).msg) + '</small></div>';
+    }).then(function () { S.myLoading = false; });
+  }
+
+  var myTimer;
+  function openMyOrders() {
+    if ($('drawer').classList.contains('show')) closeDrawer();
+    S.myOrders = null; renderMyOrders();
+    $('overlay').classList.add('show'); $('ordersDrawer').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    $('cartbar').classList.remove('show');
+    loadMyOrders();
+    clearInterval(myTimer);
+    myTimer = setInterval(function () { if (!S.myLoading && document.visibilityState === 'visible') loadMyOrders(); }, 20000);
+  }
+  function closeMyOrders() {
+    clearInterval(myTimer);
+    $('ordersDrawer').classList.remove('show');
+    if (!$('drawer').classList.contains('show')) { $('overlay').classList.remove('show'); document.body.style.overflow = ''; }
+    renderCartBar();
+  }
+
+  function reorder(id) {
+    var o = (S.myOrders || []).filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    if (!S.settings.shopOpen) return toast(t('closedShort'), true);
+    var added = 0;
+    o.items.forEach(function (it) {
+      var p = S.byId[it.id];
+      if (!p) return;
+      var sweet = p.sweetness.length ? (p.sweetness.indexOf(it.sweet) >= 0 ? it.sweet : defaultSweet(p)) : '';
+      var key = p.id + '|' + sweet;
+      var inCart = S.cart.reduce(function (a, x) { return a + (x.id === p.id ? x.qty : 0); }, 0);
+      var qty = Math.min(it.qty, p.stock - inCart);
+      if (qty <= 0) return;
+      var ex = S.cart.filter(function (x) { return x.key === key; })[0];
+      if (ex) ex.qty = Math.min(MAX_QTY, ex.qty + qty); else S.cart.push({ key: key, id: p.id, sweet: sweet, qty: Math.min(MAX_QTY, qty) });
+      added++;
+    });
+    if (!added) return toast(t('reorderNone'), true);
+    saveCart();
+    closeMyOrders(); openDrawer();
+    toast(added < o.items.length ? t('reorderSome') : t('reordered'), added < o.items.length);
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดเมนู ▰▱▰▱▰▱▰▱▰▱
@@ -544,10 +634,20 @@
     $('btnCartTop').addEventListener('click', openDrawer);
     $('btnCartBar').addEventListener('click', openDrawer);
     $('btnClose').addEventListener('click', closeDrawer);
-    $('overlay').addEventListener('click', closeDrawer);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('drawer').classList.contains('show')) closeDrawer(); });
+    $('overlay').addEventListener('click', function () { closeDrawer(); closeMyOrders(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if ($('drawer').classList.contains('show')) closeDrawer();
+      if ($('ordersDrawer').classList.contains('show')) closeMyOrders();
+    });
     $('btnSubmit').addEventListener('click', submitOrder);
-    $('btnMyQueue').addEventListener('click', checkMyQueue);
+    $('btnMyQueue').addEventListener('click', openMyOrders);
+    $('btnOrdersClose').addEventListener('click', closeMyOrders);
+    $('btnOrdersRefresh').addEventListener('click', function () { if (!S.myLoading) loadMyOrders(); });
+    $('myOrdersList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act="reorder"]');
+      if (b) reorder(b.getAttribute('data-id'));
+    });
 
     // รีเฟรชเมนู/สถานะร้านเมื่อผู้ใช้กลับมาที่แท็บ (เช่น สลับแอปบนมือถือ)
     var lastLoad = Date.now();
@@ -561,7 +661,7 @@
     var c = readJson(CUSTOMER_KEY, null);
     if (c) { $('fName').value = c.name || ''; $('fPhone').value = c.phone || ''; }
     applyStatic();
-    bind(); renderHero(); renderChips(); renderMyQueue(); renderCartBar();
+    bind(); renderHero(); renderChips(); renderMyBtn(); renderCartBar();
     loadMenu();
   });
 })();

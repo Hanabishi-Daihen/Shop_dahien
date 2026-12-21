@@ -34,9 +34,10 @@ const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่
 
 const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
   'รายการ', 'จำนวน', 'ยอดรวม', 'บริษัทจ่าย', 'ผู้สั่งจ่าย (ส่วนต่าง)', 'สถานะ', 'ชำระส่วนต่าง',
-  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา'];
+  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา', 'คีย์ลูกค้า'];
 const C = { TS: 1, DAY: 2, QUEUE: 3, NAME: 4, PHONE: 5, NOTE: 6, TEXT: 7, QTY: 8, TOTAL: 9,
-  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16 };
+  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16, KEY: 17 };
+const MY_ORDERS_MAX = 30;
 
 const MAX_QTY_PER_LINE = 20;
 const MAX_LINES = 30;
@@ -88,8 +89,10 @@ function setup() {
     sh.getRange('E:E').setNumberFormat('@');
     sh.setColumnWidth(C.TEXT, 320);
     sh.setColumnWidth(C.ITEMS, 120);
-  } else if (sh.getRange(1, C.LANG).getValue() === '') {
-    sh.getRange(1, C.LANG).setValue(ORDER_HEADERS[C.LANG - 1]).setFontWeight('bold');
+  } else {
+    [C.LANG, C.KEY].forEach(col => {
+      if (sh.getRange(1, col).getValue() === '') sh.getRange(1, col).setValue(ORDER_HEADERS[col - 1]).setFontWeight('bold');
+    });
   }
   ensureI18nHeaders_();
   const msg = 'ตั้งค่าเรียบร้อย ✅\n\nรหัสเข้า Admin เริ่มต้นคือ "' + DEFAULT_ADMIN_PASSWORD + '"\n' +
@@ -174,11 +177,12 @@ function placeOrder(payload) {
     const day = fmt_(now, 'yyyy-MM-dd');
     const queue = nextQueue_(sh, day);
     const id = fmt_(now, 'yyMMdd') + '-' + ('00' + queue).slice(-3);
+    const key = Utilities.getUuid().replace(/-/g, '').slice(0, 16);   // คีย์ลับ ใช้ดูออเดอร์ของตัวเอง
     sh.appendRow([now, day, queue, safe_(name), phone ? "'" + phone : '', safe_(note), text,
       totals.qty, totals.total, totals.company, totals.extra, STATUS.NEW,
-      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id, lang]);
+      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id, lang, key]);
     SpreadsheetApp.flush();
-    return { id: id, queue: queue, budget: s.budget, items: items,
+    return { id: id, key: key, queue: queue, day: day, budget: s.budget, items: items,
       qty: totals.qty, total: totals.total, company: totals.company, extra: totals.extra };
   } finally {
     lock.releaseLock();
@@ -195,6 +199,53 @@ function getOrderStatus(id, lang) {
   const v = orderSheet_().getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
   return { id: id, queue: v[C.QUEUE - 1], status: v[C.STATUS - 1], pay: v[C.PAY - 1],
     extra: num_(v[C.EXTRA - 1]), queueAhead: countAhead_(v[C.DAY - 1], v[C.QUEUE - 1]) };
+}
+
+/**
+ * ลูกค้าดูรายการที่ตัวเองสั่ง — refs = [{ id, key }] ที่เบราว์เซอร์เก็บไว้ตอนสั่ง
+ * ต้องมีคีย์ลับตรงกันเท่านั้น (เดารหัสออเดอร์ของคนอื่นแล้วดูไม่ได้)
+ */
+function getMyOrders(refs) {
+  const want = {};
+  (Array.isArray(refs) ? refs : []).slice(0, MY_ORDERS_MAX).forEach(r => {
+    const id = String(r && r.id || '').trim(), key = String(r && r.key || '').trim();
+    if (/^\d{6}-\d{3,}$/.test(id) && /^[0-9a-f]{16}$/.test(key)) want[id] = key;
+  });
+  const ids = Object.keys(want);
+  if (!ids.length) return { orders: [], missing: [] };
+
+  const sh = orderSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return { orders: [], missing: ids };
+  const start = Math.max(2, last - 2999);
+  const rows = sh.getRange(start, 1, last - start + 1, ORDER_HEADERS.length).getValues();
+
+  const pendingByDay = {};
+  rows.forEach(r => {
+    if (r[C.STATUS - 1] !== STATUS.NEW) return;
+    const d = dayKey_(r[C.DAY - 1]);
+    (pendingByDay[d] = pendingByDay[d] || []).push(num_(r[C.QUEUE - 1]));
+  });
+
+  const orders = [], found = {};
+  rows.forEach(r => {
+    const id = String(r[C.ID - 1]);
+    if (!want[id] || String(r[C.KEY - 1]) !== want[id]) return;
+    found[id] = true;
+    let items = [];
+    try { items = JSON.parse(r[C.ITEMS - 1] || '[]'); } catch (e) { items = []; }
+    const day = dayKey_(r[C.DAY - 1]), queue = num_(r[C.QUEUE - 1]), status = String(r[C.STATUS - 1]) || STATUS.NEW;
+    const ts = r[C.TS - 1];
+    orders.push({
+      id: id, day: day, time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '', queue: queue, status: status,
+      pay: String(r[C.PAY - 1]) || PAY.NONE, note: String(r[C.NOTE - 1] || ''),
+      qty: num_(r[C.QTY - 1]), total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
+      items: items.map(it => ({ id: it.id, name: it.name, sweet: it.sweet, qty: it.qty, subtotal: it.subtotal, extra: it.extra })),
+      queueAhead: status === STATUS.NEW ? (pendingByDay[day] || []).filter(q => q < queue).length : 0
+    });
+  });
+  orders.sort((a, b) => a.day === b.day ? b.queue - a.queue : (a.day < b.day ? 1 : -1));
+  return { orders: orders, missing: ids.filter(id => !found[id]) };
 }
 
 /*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฝั่งผู้ดูแล  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
@@ -254,6 +305,41 @@ function adminSaveSettings(token, data) {
   st.getRange(S_ROW.shopOpen, 2).setValue(data.shopOpen ? 'เปิด' : 'ปิด');
   st.getRange(S_ROW.notice, 2).setValue(safe_(clean_(data.notice, 200)));
   return publicSettings_();
+}
+
+/**
+ * ลบออเดอร์ออกจากชีตถาวร — ลบได้เฉพาะออเดอร์ที่ "ยกเลิก" แล้วเท่านั้น
+ * ids = รายการรหัสออเดอร์ · คืน { deleted, skipped }
+ */
+function adminDeleteOrders(token, ids) {
+  requireAdmin_(token);
+  ids = (Array.isArray(ids) ? ids : [ids]).map(String).filter(x => /^\d{6}-\d{3,}$/.test(x)).slice(0, 1000);
+  if (!ids.length) throw new Error('ไม่มีออเดอร์ที่จะลบ');
+  const set = {};
+  ids.forEach(id => { set[id] = true; });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = orderSheet_();
+    const last = sh.getLastRow();
+    if (last < 2) return { deleted: 0, skipped: ids.length };
+    const vals = sh.getRange(2, 1, last - 1, ORDER_HEADERS.length).getValues();
+    const rows = [];
+    vals.forEach((r, i) => {
+      if (set[String(r[C.ID - 1])] && r[C.STATUS - 1] === STATUS.CANCEL) rows.push(i + 2);
+    });
+    // ลบจากล่างขึ้นบน และรวมแถวที่ติดกันเป็นก้อนเดียว
+    rows.sort((a, b) => b - a);
+    for (let i = 0; i < rows.length;) {
+      let j = i;
+      while (j + 1 < rows.length && rows[j + 1] === rows[j] - 1) j++;
+      sh.deleteRows(rows[j], j - i + 1);   // rows[i..j] เป็นแถวติดกัน (เรียงจากมากไปน้อย) → เริ่มที่ rows[j]
+      i = j + 1;
+    }
+    return { deleted: rows.length, skipped: ids.length - rows.length };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** แปลชื่อเมนู/หมวดหมู่ที่ยังว่างเป็น EN / JA (จากหน้าแอดมิน) */
@@ -592,11 +678,16 @@ function dayKey_(v) {
 
 function nextQueue_(sh, day) {
   const last = sh.getLastRow();
-  if (last < 2) return 1;
   const start = Math.max(2, last - 999);   // ดูแค่ 1000 แถวล่าสุดก็พอสำหรับคิวของวันนี้
-  const vals = sh.getRange(start, C.DAY, last - start + 1, 2).getValues();
+  const vals = last < 2 ? [] : sh.getRange(start, C.DAY, last - start + 1, 2).getValues();
   let max = 0;
   vals.forEach(r => { if (dayKey_(r[0]) === day) max = Math.max(max, num_(r[1])); });
+  // จำเลขคิวล่าสุดของวันไว้ด้วย — ถ้าแอดมินลบออเดอร์ที่ยกเลิก เลขคิว/รหัสออเดอร์จะไม่ถูกใช้ซ้ำ
+  const props = PropertiesService.getScriptProperties();
+  let saved = {};
+  try { saved = JSON.parse(props.getProperty('lastQueue') || '{}'); } catch (e) { saved = {}; }
+  if (saved.day === day) max = Math.max(max, num_(saved.q));
+  props.setProperty('lastQueue', JSON.stringify({ day: day, q: max + 1 }));
   return max + 1;
 }
 

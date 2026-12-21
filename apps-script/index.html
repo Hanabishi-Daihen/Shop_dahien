@@ -151,6 +151,23 @@
     .sumbox .r.big.ok { color: var(--brand); }
     .form-title { font-weight: 700; margin: 6px 0 10px; display: flex; align-items: center; gap: 8px; }
 
+    /* ── ออเดอร์ของฉัน ── */
+    .myq-n { background: var(--brand); color: #fff; border-radius: 9px; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; margin-left: 6px; }
+    .mo { border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 14px; padding: 12px 14px; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+    .mo.mo-st_done { border-left-color: var(--ok); }
+    .mo.mo-st_cancel { border-left-color: #c9c2ba; opacity: .7; }
+    .mo-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .mo-q { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .mo-q small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .mo-s { text-align: right; }
+    .mo-s small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .mo ul { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px dashed var(--line); }
+    .mo li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 2px 0; }
+    .mo li .sw { color: #a0602a; font-size: 12px; font-weight: 600; }
+    .mo-note { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #6b615a; }
+    .mo-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; border-top: 1px dashed var(--line); padding-top: 8px; }
+    .mo-hint { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 4px; }
+
     footer.site { text-align: center; color: var(--muted); font-size: 13px; padding: 0 0 110px; }
     footer.site a { color: var(--muted); }
 
@@ -243,6 +260,18 @@
         <i class="fa-solid fa-check"></i> <span>ยืนยันการสั่ง</span>
       </button>
     </div>
+  </aside>
+
+  <!-- ═════════ ออเดอร์ของฉัน (Drawer) ═════════ -->
+  <aside class="drawer" id="ordersDrawer" role="dialog" aria-modal="true" aria-labelledby="ordersTitle">
+    <div class="drawer-head">
+      <h2 id="ordersTitle"><i class="fa-solid fa-receipt"></i> <span data-i18n="myOrders">ออเดอร์ของฉัน</span></h2>
+      <div style="display:flex;gap:8px">
+        <button class="icon-btn" id="btnOrdersRefresh" type="button" data-i18n-aria="refresh" aria-label="รีเฟรช"><i class="fa-solid fa-rotate"></i></button>
+        <button class="icon-btn" id="btnOrdersClose" type="button" data-i18n-aria="close" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="drawer-body" style="padding-bottom:calc(18px + var(--safe-b))"><div id="myOrdersList"></div></div>
   </aside>
 
   <div class="toast" id="toast" role="status"></div>

@@ -1,79 +1,564 @@
-// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ระบบร้านค้าออนไลน์ อัปเดตใหม่ล่าสุด 10 ก.พ. 2567 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
+// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ระบบสั่งเครื่องดื่มออนไลน์ v2 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
+// - หน้าร้าน        : <URL เว็บแอป>
+// - หน้าผู้ดูแล     : <URL เว็บแอป>?page=admin
+// - ครั้งแรก: เปิดเมนู "🛠 ร้านค้า > ตั้งค่าเริ่มต้น" (หรือรันฟังก์ชัน setup) 1 ครั้ง
 /*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
-let ss = SpreadsheetApp.getActive()
-let jo = {};
-let result
 
-// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ตั้งค่าระบบ 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
-let setting = ss.getSheetByName("setting").getDataRange().getDisplayValues().map(r => r[1])
-let token = setting[0]
+const SH = {
+  SETTING: 'setting',
+  CATEGORY: 'หมวดหมู่สินค้า',
+  PRODUCT: 'รายการสินค้า',
+  ORDER: 'ออเดอร์'            // ชีตใหม่ (ชีต "บันทึกการสั่งซื้อ" เดิมเก็บไว้เป็นประวัติได้)
+};
 
-function doGet() {
-  return HtmlService.createTemplateFromFile('index')
-    .evaluate()
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+// แถวในชีต setting (คอลัมน์ A = ชื่อ, คอลัมน์ B = ค่า) — แถว 1-5 ตรงกับของเดิม
+const SETTING_ROWS = [
+  ['(ไม่ใช้แล้ว) LINE Notify token', ''],
+  ['ชื่อร้าน', ''],
+  ['เบอร์โทรร้าน', ''],
+  ['ข้อความประกาศ', ''],
+  ['โลโก้ (URL รูป)', ''],
+  ['งบต่อแก้ว (บาท) 0 = ไม่มีงบ', '60'],
+  ['รหัสผ่านแอดมิน', ''],
+  ['สถานะร้าน (เปิด/ปิด)', 'เปิด']
+];
+const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8 };
+
+const STATUS = { NEW: 'รอทำ', DONE: 'เสร็จแล้ว', CANCEL: 'ยกเลิก' };
+const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่ายแล้ว' };
+
+const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
+  'รายการ', 'จำนวน', 'ยอดรวม', 'บริษัทจ่าย', 'ผู้สั่งจ่าย (ส่วนต่าง)', 'สถานะ', 'ชำระส่วนต่าง',
+  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์'];
+const C = { TS: 1, DAY: 2, QUEUE: 3, NAME: 4, PHONE: 5, NOTE: 6, TEXT: 7, QTY: 8, TOTAL: 9,
+  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15 };
+
+const MAX_QTY_PER_LINE = 20;
+const MAX_LINES = 30;
+const ADMIN_SESSION_SEC = 6 * 60 * 60;
+
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  หน้าเว็บ  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+function doGet(e) {
+  const isAdmin = e && e.parameter && e.parameter.page === 'admin';
+  const cfg = publicSettings_();
+  const t = HtmlService.createTemplateFromFile(isAdmin ? 'admin' : 'index');
+  t.cfg = cfg;
+  t.cfgJson = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  t.appUrl = ScriptApp.getService().getUrl();
+  return t.evaluate()
+    .setTitle(cfg.shopName + (isAdmin ? ' · ผู้ดูแล' : ''))
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename)
-    .getContent();
-}
-/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
-
-// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 บันทึกข้อมูลการสั่งซื้อสินค้าลงในชีต บันทึกการสั่งซื้อ 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
-function saveData(fullName, address, phone, order, total) {
-  let ws = ss.getSheetByName("บันทึกการสั่งซื้อ");
-  ws.appendRow([new Date(), fullName, address, "'"+phone, order, total]);
-
-  let message = '\n🔔รายการสั่งซื้อสินค้า\n' + '\n 🙋‍♂️ชื่อ สกุล : ' + fullName + '\n 📫ที่อยู่ : ' + address + '\n 📞เบอร์โทร : ' + phone + '\n\n 📝รายการ : ' + order + '\n 💰รวมเป็นเงิน : ' + total
-  NotifyApp.sendNotify(token, message)
-  return "บันทึกการสั่งซื้อเรียบร้อยแล้ว";
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดข้อมูลหมวดหมู่จากชีต หมวดหมู่สินค้า 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
-function categoryLoad() {
-  let result = {};
-  let sheet = ss.getSheetByName("หมวดหมู่สินค้า");
-  let dataArray = [];
-  let rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('🛠 ร้านค้า')
+    .addItem('ตั้งค่าเริ่มต้น (สร้างชีต/หัวตาราง)', 'setup')
+    .addToUi();
+}
 
-  for (let i = 0, l = rows.length; i < l; i++) {
-    let dataRow = rows[i];
-    let record = {};
-    record['id'] = dataRow[0];
-    record['categoria'] = dataRow[1];
-    dataArray.push(record);
+/** สร้างชีตที่ต้องใช้ + หัวตาราง + ป้ายชื่อในชีต setting (รันซ้ำได้ ไม่ลบข้อมูลเดิม) */
+function setup() {
+  const ss = ss_();
+  let st = ss.getSheetByName(SH.SETTING) || ss.insertSheet(SH.SETTING);
+  SETTING_ROWS.forEach((r, i) => {
+    const a = st.getRange(i + 1, 1), b = st.getRange(i + 1, 2);
+    if (a.getValue() === '') a.setValue(r[0]);
+    if (b.getValue() === '' && r[1] !== '') b.setValue(r[1]);
+  });
+
+  let sh = ss.getSheetByName(SH.ORDER) || ss.insertSheet(SH.ORDER);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, ORDER_HEADERS.length).setValues([ORDER_HEADERS])
+      .setFontWeight('bold').setBackground('#2f6b4f').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    sh.getRange('B:B').setNumberFormat('@');
+    sh.getRange('E:E').setNumberFormat('@');
+    sh.setColumnWidth(C.TEXT, 320);
+    sh.setColumnWidth(C.ITEMS, 120);
   }
-
-  jo.user = dataArray;
-  result = JSON.stringify(jo);
-  return result;
+  const msg = 'ตั้งค่าเรียบร้อย ✅\n\nอย่าลืมใส่ "รหัสผ่านแอดมิน" ในชีต setting แถว 7 คอลัมน์ B';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (err) { console.log(msg); }
 }
 
-// 🧿〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดข้อมูลสินค้าจากชีต รายการสินค้า 〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰🧿
-function productLoad() {
-  let result = {};
-  let sheet = ss.getSheetByName("รายการสินค้า");
-  let dataArray = [];
-  let rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฝั่งลูกค้า  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
 
-  for (let i = 0, l = rows.length; i < l; i++) {
-    let dataRow = rows[i];
-    let record = {};
-    record['id'] = dataRow[0];
-    record['producto'] = dataRow[1];
-    record['precio'] = dataRow[2];
-    record['medida'] = dataRow[3];
-    record['stock'] = dataRow[4];
-    record['imagen'] = dataRow[5];
-    record['descripcion'] = dataRow[6];
-    record['categoria'] = dataRow[7];
-    record['percentage'] = dataRow[8]; // ดึงข้อมูลเปอร์เซ็นต์ความหวานจาก Column I
-    dataArray.push(record);
+/** โหลดเมนู + หมวดหมู่ + การตั้งค่า ในการเรียกครั้งเดียว */
+function getMenu() {
+  const products = loadProducts_().filter(p => p.stock > 0);
+  const used = {};
+  products.forEach(p => { used[p.category] = true; });
+  return {
+    settings: publicSettings_(),
+    categories: loadCategories_().filter(c => used[c]),
+    products: products
+  };
+}
+
+/**
+ * รับออเดอร์ — ราคา/งบ/ส่วนต่าง คำนวณใหม่ที่ฝั่ง server ทั้งหมด (ไม่เชื่อตัวเลขจากเบราว์เซอร์)
+ * payload = { name, phone, note, items: [{ id, qty, sweet }] }
+ */
+function placeOrder(payload) {
+  payload = payload || {};
+  const s = readSettings_();
+  if (!s.shopOpen) throw new Error('ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว');
+
+  const name = clean_(payload.name, 80);
+  if (!name) throw new Error('กรุณาใส่ชื่อผู้สั่ง');
+  const phone = clean_(payload.phone, 20).replace(/[^\d+\- ]/g, '');
+  const note = clean_(payload.note, 300);
+
+  const req = Array.isArray(payload.items) ? payload.items : [];
+  if (!req.length) throw new Error('ยังไม่มีสินค้าในตะกร้า');
+  if (req.length > MAX_LINES) throw new Error('รายการในตะกร้ามากเกินไป');
+
+  const byId = {};
+  loadProducts_().forEach(p => { byId[p.id] = p; });
+
+  const merged = {};
+  const order = [];
+  req.forEach(it => {
+    const p = byId[String(it && it.id)];
+    if (!p || p.stock <= 0) throw new Error('มีเมนูที่หมดแล้วในตะกร้า กรุณาลบออกแล้วสั่งใหม่');
+    const qty = Math.floor(Number(it.qty));
+    if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) throw new Error('จำนวนของ "' + p.name + '" ไม่ถูกต้อง');
+    let sweet = String(it.sweet == null ? '' : it.sweet).replace('%', '').trim();
+    if (p.sweetness.length) {
+      if (p.sweetness.indexOf(sweet) < 0) throw new Error('กรุณาเลือกระดับความหวานของ "' + p.name + '"');
+    } else {
+      sweet = '';
+    }
+    const key = p.id + '|' + sweet;
+    if (!merged[key]) { merged[key] = { p: p, sweet: sweet, qty: 0 }; order.push(key); }
+    merged[key].qty += qty;
+  });
+
+  const qtyById = {};
+  const items = order.map(k => {
+    const m = merged[k];
+    qtyById[m.p.id] = (qtyById[m.p.id] || 0) + m.qty;
+    if (qtyById[m.p.id] > m.p.stock) throw new Error('"' + m.p.name + '" เหลือเพียง ' + m.p.stock + ' ' + (m.p.unit || 'ชิ้น'));
+    const c = calcLine_(m.p.price, m.qty, s.budget);
+    return { id: m.p.id, name: m.p.name, unit: m.p.unit, sweet: m.sweet, qty: m.qty, price: m.p.price,
+      subtotal: c.subtotal, company: c.company, extra: c.extra };
+  });
+
+  const totals = sumItems_(items);
+  const text = items.map(itemLine_).join('\n');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = orderSheet_();
+    const now = new Date();
+    const day = fmt_(now, 'yyyy-MM-dd');
+    const queue = nextQueue_(sh, day);
+    const id = fmt_(now, 'yyMMdd') + '-' + ('00' + queue).slice(-3);
+    sh.appendRow([now, day, queue, safe_(name), phone ? "'" + phone : '', safe_(note), text,
+      totals.qty, totals.total, totals.company, totals.extra, STATUS.NEW,
+      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id]);
+    SpreadsheetApp.flush();
+    return { id: id, queue: queue, budget: s.budget, items: items,
+      qty: totals.qty, total: totals.total, company: totals.company, extra: totals.extra };
+  } finally {
+    lock.releaseLock();
   }
+}
 
-  jo.user = dataArray;
-  result = JSON.stringify(jo);
-  return result;
+/** ลูกค้าเช็คสถานะออเดอร์ของตัวเองจากรหัสออเดอร์ */
+function getOrderStatus(id) {
+  id = String(id || '').trim();
+  if (!/^\d{6}-\d{3,}$/.test(id)) throw new Error('รหัสออเดอร์ไม่ถูกต้อง');
+  const row = findOrderRow_(id);
+  if (!row) throw new Error('ไม่พบออเดอร์นี้');
+  const v = orderSheet_().getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
+  return { id: id, queue: v[C.QUEUE - 1], status: v[C.STATUS - 1], pay: v[C.PAY - 1],
+    extra: num_(v[C.EXTRA - 1]), queueAhead: countAhead_(v[C.DAY - 1], v[C.QUEUE - 1]) };
+}
+
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฝั่งผู้ดูแล  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+function adminLogin(pin) {
+  const s = readSettings_();
+  if (!s.adminPin) throw new Error('ยังไม่ได้ตั้งรหัสผ่านแอดมิน — ใส่ในชีต setting แถว 7 คอลัมน์ B');
+  if (String(pin || '').trim() !== s.adminPin) {
+    Utilities.sleep(1500);
+    throw new Error('รหัสผ่านไม่ถูกต้อง');
+  }
+  const token = Utilities.getUuid();
+  CacheService.getScriptCache().put('adm_' + token, '1', ADMIN_SESSION_SEC);
+  return { token: token, settings: publicSettings_() };
+}
+
+function adminLogout(token) {
+  if (token) CacheService.getScriptCache().remove('adm_' + token);
+  return true;
+}
+
+/** ออเดอร์ + สรุป ในช่วงวันที่ from..to (yyyy-MM-dd) */
+function adminGetOrders(token, from, to) {
+  requireAdmin_(token);
+  const range = checkRange_(from, to);
+  const orders = readOrders_(range.from, range.to);
+  return { from: range.from, to: range.to, orders: orders, summary: summarize_(orders),
+    settings: publicSettings_(), serverTime: fmt_(new Date(), 'yyyy-MM-dd HH:mm:ss') };
+}
+
+/** เปลี่ยนสถานะออเดอร์ (field = 'status' | 'pay') */
+function adminUpdateOrder(token, id, field, value) {
+  requireAdmin_(token);
+  const allowed = field === 'status' ? [STATUS.NEW, STATUS.DONE, STATUS.CANCEL]
+    : field === 'pay' ? [PAY.UNPAID, PAY.PAID] : null;
+  if (!allowed || allowed.indexOf(value) < 0) throw new Error('ค่าที่ส่งมาไม่ถูกต้อง');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const row = findOrderRow_(id);
+    if (!row) throw new Error('ไม่พบออเดอร์ ' + id);
+    const sh = orderSheet_();
+    if (field === 'pay' && num_(sh.getRange(row, C.EXTRA).getValue()) <= 0) throw new Error('ออเดอร์นี้ไม่มีส่วนต่าง');
+    sh.getRange(row, field === 'status' ? C.STATUS : C.PAY).setValue(value);
+    return { id: id, field: field, value: value };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminSaveSettings(token, data) {
+  requireAdmin_(token);
+  data = data || {};
+  const budget = Number(data.budget);
+  if (!(budget >= 0 && budget <= 100000)) throw new Error('งบต่อแก้วไม่ถูกต้อง');
+  const st = ss_().getSheetByName(SH.SETTING);
+  st.getRange(S_ROW.budget, 2).setValue(budget);
+  st.getRange(S_ROW.shopOpen, 2).setValue(data.shopOpen ? 'เปิด' : 'ปิด');
+  st.getRange(S_ROW.notice, 2).setValue(safe_(clean_(data.notice, 200)));
+  return publicSettings_();
+}
+
+/** รายงานเป็น HTML (ใช้สั่งพิมพ์ / บันทึกเป็น PDF จากเบราว์เซอร์) */
+function adminReportHtml(token, from, to) {
+  requireAdmin_(token);
+  const range = checkRange_(from, to);
+  const orders = readOrders_(range.from, range.to);
+  return buildReportHtml_(orders, summarize_(orders), readSettings_(), range.from, range.to, true);
+}
+
+/** รายงานเป็นไฟล์ PDF (base64) */
+function adminExportPdf(token, from, to) {
+  requireAdmin_(token);
+  const range = checkRange_(from, to);
+  const orders = readOrders_(range.from, range.to);
+  const html = buildReportHtml_(orders, summarize_(orders), readSettings_(), range.from, range.to, false);
+  const name = 'order-report_' + range.from + (range.to !== range.from ? '_to_' + range.to : '') + '.pdf';
+  const pdf = Utilities.newBlob(html, 'text/html', 'report.html').getAs('application/pdf');
+  return { filename: name, base64: Utilities.base64Encode(pdf.getBytes()) };
+}
+
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฟังก์ชันภายใน  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+function ss_() { return SpreadsheetApp.getActive(); }
+function tz_() { return ss_().getSpreadsheetTimeZone() || 'Asia/Bangkok'; }
+function fmt_(d, pattern) { return Utilities.formatDate(d, tz_(), pattern); }
+function num_(v) { const n = parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
+function r2_(n) { return Math.round(n * 100) / 100; }
+
+function clean_(v, max) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+/** กันข้อความที่ขึ้นต้นด้วย = + - @ ถูกชีตตีความเป็นสูตร */
+function safe_(s) { return /^[=+\-@]/.test(s) ? "'" + s : s; }
+
+function readSettings_() {
+  const sh = ss_().getSheetByName(SH.SETTING);
+  const vals = sh ? sh.getDataRange().getDisplayValues() : [];
+  const v = row => (vals[row - 1] && vals[row - 1][1] != null) ? String(vals[row - 1][1]).trim() : '';
+  const budget = num_(v(S_ROW.budget));
+  const open = v(S_ROW.shopOpen).toLowerCase();
+  return {
+    shopName: v(S_ROW.shopName) || 'ร้านค้าออนไลน์',
+    phone: v(S_ROW.phone),
+    notice: v(S_ROW.notice),
+    logo: imageUrl_(v(S_ROW.logo)),
+    budget: budget > 0 ? budget : 0,
+    adminPin: v(S_ROW.adminPin),
+    shopOpen: !(open === 'ปิด' || open === 'false' || open === '0' || open === 'close')
+  };
+}
+
+function publicSettings_() {
+  const s = readSettings_();
+  delete s.adminPin;
+  return s;
+}
+
+function requireAdmin_(token) {
+  if (!token || !CacheService.getScriptCache().get('adm_' + token)) throw new Error('SESSION_EXPIRED');
+}
+
+function loadCategories_() {
+  const sh = ss_().getSheetByName(SH.CATEGORY);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues()
+    .map(r => String(r[1]).trim())
+    .filter(n => n && n !== 'แสดงสินค้าทั้งหมด');
+}
+
+// คอลัมน์ชีต "รายการสินค้า": A id | B ชื่อ | C ราคา | D หน่วย | E stock | F รูป | G คำอธิบาย | H หมวดหมู่ | I ระดับความหวาน
+function loadProducts_() {
+  const sh = ss_().getSheetByName(SH.PRODUCT);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues()
+    .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
+    .map(r => ({
+      id: String(r[0]).trim(),
+      name: String(r[1]).trim(),
+      price: num_(r[2]),
+      unit: String(r[3] || '').trim(),
+      stock: num_(r[4]),
+      image: imageUrl_(String(r[5] || '').trim()),
+      desc: String(r[6] || '').trim(),
+      category: String(r[7] || '').trim(),
+      sweetness: String(r[8] == null ? '' : r[8]).split(',')
+        .map(x => x.replace('%', '').trim()).filter(x => x !== '')
+    }));
+}
+
+/** แปลงลิงก์รูปจาก Google Drive ให้แสดงบนเว็บได้ */
+function imageUrl_(url) {
+  const m = String(url || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);
+  return m ? 'https://lh3.googleusercontent.com/d/' + m[1] : url;
+}
+
+/** งบต่อแก้ว: บริษัทจ่ายไม่เกิน budget ต่อหน่วย ส่วนที่เกินผู้สั่งจ่ายเอง (budget = 0 → ผู้สั่งจ่ายเต็ม) */
+function calcLine_(price, qty, budget) {
+  const subtotal = r2_(price * qty);
+  const company = budget > 0 ? r2_(Math.min(price, budget) * qty) : 0;
+  return { subtotal: subtotal, company: company, extra: r2_(subtotal - company) };
+}
+
+function sumItems_(items) {
+  return items.reduce((a, it) => ({
+    qty: a.qty + it.qty, total: r2_(a.total + it.subtotal),
+    company: r2_(a.company + it.company), extra: r2_(a.extra + it.extra)
+  }), { qty: 0, total: 0, company: 0, extra: 0 });
+}
+
+function itemLine_(it) {
+  return '• ' + it.name + (it.sweet !== '' ? ' (หวาน ' + it.sweet + '%)' : '') +
+    ' × ' + it.qty + ' = ' + it.subtotal + (it.extra > 0 ? ' [ส่วนต่าง ' + it.extra + ']' : '');
+}
+
+function orderSheet_() {
+  let sh = ss_().getSheetByName(SH.ORDER);
+  if (!sh) { setupOrderSheetOnly_(); sh = ss_().getSheetByName(SH.ORDER); }
+  return sh;
+}
+
+function setupOrderSheetOnly_() {
+  const sh = ss_().insertSheet(SH.ORDER);
+  sh.getRange(1, 1, 1, ORDER_HEADERS.length).setValues([ORDER_HEADERS]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange('B:B').setNumberFormat('@');
+}
+
+function dayKey_(v) {
+  return v instanceof Date ? fmt_(v, 'yyyy-MM-dd') : String(v || '').trim();
+}
+
+function nextQueue_(sh, day) {
+  const last = sh.getLastRow();
+  if (last < 2) return 1;
+  const start = Math.max(2, last - 999);   // ดูแค่ 1000 แถวล่าสุดก็พอสำหรับคิวของวันนี้
+  const vals = sh.getRange(start, C.DAY, last - start + 1, 2).getValues();
+  let max = 0;
+  vals.forEach(r => { if (dayKey_(r[0]) === day) max = Math.max(max, num_(r[1])); });
+  return max + 1;
+}
+
+function countAhead_(day, queue) {
+  const sh = orderSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const start = Math.max(2, last - 999);
+  const vals = sh.getRange(start, C.DAY, last - start + 1, C.STATUS - C.DAY + 1).getValues();
+  const d = dayKey_(day);
+  return vals.filter(r => dayKey_(r[0]) === d && num_(r[1]) < num_(queue) && r[C.STATUS - C.DAY] === STATUS.NEW).length;
+}
+
+function findOrderRow_(id) {
+  const sh = orderSheet_();
+  if (sh.getLastRow() < 2) return 0;
+  const cell = sh.getRange(2, C.ID, sh.getLastRow() - 1, 1)
+    .createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return cell ? cell.getRow() : 0;
+}
+
+function checkRange_(from, to) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  const today = fmt_(new Date(), 'yyyy-MM-dd');
+  from = re.test(String(from)) ? String(from) : today;
+  to = re.test(String(to)) ? String(to) : from;
+  if (to < from) { const t = from; from = to; to = t; }
+  return { from: from, to: to };
+}
+
+function readOrders_(from, to) {
+  const sh = orderSheet_();
+  if (sh.getLastRow() < 2) return [];
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, ORDER_HEADERS.length).getValues();
+  const out = [];
+  rows.forEach(r => {
+    const day = dayKey_(r[C.DAY - 1]);
+    if (day < from || day > to) return;
+    let items = [];
+    try { items = JSON.parse(r[C.ITEMS - 1] || '[]'); } catch (e) { items = []; }
+    const ts = r[C.TS - 1];
+    out.push({
+      id: String(r[C.ID - 1]), day: day,
+      time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '',
+      queue: num_(r[C.QUEUE - 1]), name: String(r[C.NAME - 1]), phone: String(r[C.PHONE - 1]),
+      note: String(r[C.NOTE - 1]), items: items, qty: num_(r[C.QTY - 1]),
+      total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
+      status: String(r[C.STATUS - 1]) || STATUS.NEW, pay: String(r[C.PAY - 1]) || PAY.NONE
+    });
+  });
+  out.sort((a, b) => a.day === b.day ? a.queue - b.queue : (a.day < b.day ? -1 : 1));
+  return out;
+}
+
+/** สรุปยอด (ไม่นับออเดอร์ที่ยกเลิก) */
+function summarize_(orders) {
+  const s = { orders: 0, cancelled: 0, pending: 0, qty: 0, total: 0, company: 0, extra: 0,
+    extraPaid: 0, extraUnpaid: 0, menu: [], people: [] };
+  const menu = {}, people = {};
+  orders.forEach(o => {
+    if (o.status === STATUS.CANCEL) { s.cancelled++; return; }
+    s.orders++;
+    if (o.status === STATUS.NEW) s.pending++;
+    s.qty += o.qty; s.total = r2_(s.total + o.total);
+    s.company = r2_(s.company + o.company); s.extra = r2_(s.extra + o.extra);
+    if (o.extra > 0) {
+      if (o.pay === PAY.PAID) s.extraPaid = r2_(s.extraPaid + o.extra);
+      else s.extraUnpaid = r2_(s.extraUnpaid + o.extra);
+    }
+    o.items.forEach(it => {
+      const k = it.name + '|' + it.sweet;
+      if (!menu[k]) menu[k] = { name: it.name, sweet: it.sweet, qty: 0, total: 0 };
+      menu[k].qty += it.qty; menu[k].total = r2_(menu[k].total + it.subtotal);
+    });
+    const pk = o.name.trim().toLowerCase();
+    if (!people[pk]) people[pk] = { name: o.name, orders: 0, qty: 0, total: 0, extra: 0, unpaid: 0 };
+    const p = people[pk];
+    p.orders++; p.qty += o.qty; p.total = r2_(p.total + o.total); p.extra = r2_(p.extra + o.extra);
+    if (o.extra > 0 && o.pay !== PAY.PAID) p.unpaid = r2_(p.unpaid + o.extra);
+  });
+  s.menu = Object.keys(menu).map(k => menu[k])
+    .sort((a, b) => a.name === b.name ? Number(a.sweet || 0) - Number(b.sweet || 0) : a.name.localeCompare(b.name, 'th'));
+  s.people = Object.keys(people).map(k => people[k])
+    .sort((a, b) => b.extra - a.extra || a.name.localeCompare(b.name, 'th'));
+  return s;
+}
+
+function esc_(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function money_(n) {
+  return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+function thaiDate_(ymd) {
+  const m = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const p = ymd.split('-');
+  return Number(p[2]) + ' ' + m[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543);
+}
+
+function buildReportHtml_(orders, sum, s, from, to, forPrint) {
+  const multiDay = from !== to;
+  const period = multiDay ? thaiDate_(from) + ' – ' + thaiDate_(to) : thaiDate_(from);
+  const hasBudget = s.budget > 0;
+  const sweetTxt = v => v !== '' && v != null ? v + '%' : '-';
+
+  const orderRows = orders.map(o => {
+    const cancel = o.status === STATUS.CANCEL;
+    const items = o.items.map(it => esc_(it.name) + (it.sweet !== '' ? ' <span class="sw">หวาน ' + esc_(it.sweet) + '%</span>' : '') +
+      ' × ' + it.qty).join('<br>');
+    return '<tr class="' + (cancel ? 'cancel' : '') + '">' +
+      '<td class="c">' + (multiDay ? esc_(o.day.slice(8) + '/' + o.day.slice(5, 7)) + '<br>' : '') + '#' + o.queue + '</td>' +
+      '<td class="c">' + esc_(o.time) + '</td>' +
+      '<td>' + esc_(o.name) + (o.note ? '<div class="note">' + esc_(o.note) + '</div>' : '') + '</td>' +
+      '<td>' + items + '</td>' +
+      '<td class="r">' + money_(o.total) + '</td>' +
+      (hasBudget ? '<td class="r">' + money_(o.company) + '</td>' : '') +
+      '<td class="r b">' + (o.extra > 0 ? money_(o.extra) : '-') + '</td>' +
+      '<td class="c">' + (cancel ? 'ยกเลิก' : (o.extra > 0 ? esc_(o.pay) : '-')) + '</td></tr>';
+  }).join('');
+
+  const menuRows = sum.menu.map(m => '<tr><td>' + esc_(m.name) + '</td><td class="c">' + esc_(sweetTxt(m.sweet)) +
+    '</td><td class="c b">' + m.qty + '</td><td class="r">' + money_(m.total) + '</td></tr>').join('');
+
+  const people = sum.people.filter(p => p.extra > 0);
+  const peopleRows = people.map(p => '<tr><td>' + esc_(p.name) + '</td><td class="c">' + p.qty +
+    '</td><td class="r b">' + money_(p.extra) + '</td><td class="r">' + (p.unpaid > 0 ? money_(p.unpaid) : 'ครบแล้ว') + '</td></tr>').join('');
+
+  const stat = (label, value) => '<td><div class="sl">' + label + '</div><div class="sv">' + value + '</div></td>';
+
+  return '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + esc_('สรุปออเดอร์ ' + period) + '</title>' +
+    (forPrint ? '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">' : '') +
+    '<style>' +
+    '@page{size:A4;margin:12mm}' +
+    'body{font-family:"Sarabun","Noto Sans Thai","Tahoma",sans-serif;color:#222;font-size:12px;margin:0;' +
+    '-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    'h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px;color:#2f6b4f;border-bottom:2px solid #2f6b4f;padding-bottom:3px}' +
+    '.head{width:100%;border-collapse:collapse}.head td{vertical-align:bottom;padding:0}.muted{color:#777}' +
+    'table.t{width:100%;border-collapse:collapse;page-break-inside:auto}table.t tr{page-break-inside:avoid}' +
+    'table.t th{background:#2f6b4f;color:#fff;font-weight:600;padding:5px 6px;text-align:left}' +
+    'table.t td{border-bottom:1px solid #ddd;padding:5px 6px;vertical-align:top}' +
+    'table.t tfoot td{border-top:2px solid #2f6b4f;font-weight:700;background:#f3f7f5}' +
+    '.c,table.t th.c{text-align:center}.r,table.t th.r{text-align:right}.b{font-weight:700}.sw{color:#a0602a;font-size:11px}' +
+    '.note{color:#777;font-size:11px}.cancel td{color:#aaa;text-decoration:line-through}' +
+    '.stats{width:100%;border-collapse:separate;border-spacing:6px;margin:10px -6px 0}' +
+    '.stats td{border:1px solid #d9e4de;border-radius:6px;padding:6px 8px;background:#f7faf8}' +
+    '.sl{color:#666;font-size:11px}.sv{font-size:16px;font-weight:700}' +
+    '.sign{width:100%;margin-top:36px}.sign td{text-align:center;width:50%;padding-top:30px}' +
+    '</style></head><body>' +
+    '<table class="head"><tr><td><h1>' + esc_(s.shopName) + ' · สรุปออเดอร์</h1>' +
+    '<div>ประจำวันที่ <b>' + esc_(period) + '</b>' +
+    (hasBudget ? ' · งบบริษัท <b>' + money_(s.budget) + ' บาท/แก้ว</b>' : '') + '</div></td>' +
+    '<td class="r muted">พิมพ์เมื่อ ' + esc_(fmt_(new Date(), 'dd/MM/yyyy HH:mm')) + '</td></tr></table>' +
+    '<table class="stats"><tr>' +
+    stat('ออเดอร์', sum.orders + (sum.cancelled ? ' <span class="muted" style="font-size:11px">(ยกเลิก ' + sum.cancelled + ')</span>' : '')) +
+    stat('จำนวนแก้ว/ชิ้น', sum.qty) + stat('ยอดรวม (บาท)', money_(sum.total)) +
+    (hasBudget ? stat('บริษัทจ่าย (บาท)', money_(sum.company)) : '') +
+    stat(hasBudget ? 'ส่วนต่างผู้สั่งจ่าย' : 'ผู้สั่งจ่าย', money_(sum.extra)) +
+    stat('ยังไม่ได้รับ', money_(sum.extraUnpaid)) + '</tr></table>' +
+
+    '<h2>รายการออเดอร์</h2><table class="t"><thead><tr><th class="c">คิว</th><th class="c">เวลา</th><th>ผู้สั่ง</th>' +
+    '<th>เมนู / ความหวาน / จำนวน</th><th class="r">ยอดรวม</th>' + (hasBudget ? '<th class="r">บริษัทจ่าย</th>' : '') +
+    '<th class="r">ส่วนต่าง</th><th class="c">ชำระ</th></tr></thead><tbody>' +
+    (orderRows || '<tr><td colspan="8" class="c muted">ไม่มีออเดอร์</td></tr>') + '</tbody>' +
+    '<tfoot><tr><td colspan="4" class="r">รวม (ไม่นับที่ยกเลิก)</td><td class="r">' + money_(sum.total) + '</td>' +
+    (hasBudget ? '<td class="r">' + money_(sum.company) + '</td>' : '') + '<td class="r">' + money_(sum.extra) + '</td><td></td></tr></tfoot></table>' +
+
+    '<h2>สรุปเมนูตามระดับความหวาน</h2><table class="t"><thead><tr><th>เมนู</th><th class="c">ความหวาน</th>' +
+    '<th class="c">จำนวน</th><th class="r">ยอดเงิน</th></tr></thead><tbody>' +
+    (menuRows || '<tr><td colspan="4" class="c muted">-</td></tr>') + '</tbody>' +
+    '<tfoot><tr><td colspan="2" class="r">รวม</td><td class="c">' + sum.qty + '</td><td class="r">' + money_(sum.total) + '</td></tr></tfoot></table>' +
+
+    '<h2>' + (hasBudget ? 'ส่วนต่างที่ต้องชำระรายบุคคล' : 'ยอดที่ต้องชำระรายบุคคล') + '</h2><table class="t"><thead><tr><th>ชื่อ</th>' +
+    '<th class="c">จำนวน</th><th class="r">ส่วนต่าง (บาท)</th><th class="r">ค้างชำระ</th></tr></thead><tbody>' +
+    (peopleRows || '<tr><td colspan="4" class="c muted">ไม่มีผู้ที่ต้องจ่ายส่วนต่าง</td></tr>') + '</tbody>' +
+    '<tfoot><tr><td colspan="2" class="r">รวม</td><td class="r">' + money_(sum.extra) + '</td><td class="r">' + money_(sum.extraUnpaid) + '</td></tr></tfoot></table>' +
+
+    '<table class="sign"><tr><td>ลงชื่อ ..................................................<br>ผู้จัดทำ</td>' +
+    '<td>ลงชื่อ ..................................................<br>ผู้ตรวจสอบ</td></tr></table>' +
+    (forPrint ? '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script>' : '') +
+    '</body></html>';
 }

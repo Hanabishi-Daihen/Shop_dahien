@@ -1,171 +1,239 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="th">
 <head>
-  <title>ร้านค้าออนไลน์</title>
-  <link rel='stylesheet prefetch' href='https://getbootstrap.com/docs/4.5/dist/css/bootstrap.min.css'>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#2f6b4f">
+  <?!= include('css'); ?>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto Sans Thai&display=swap');
-    * {
-      font-family: 'Noto Sans Thai', sans-serif;
+    /* ── Header ── */
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 50; }
+    .topbar .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .brand img { height: 36px; width: auto; border-radius: 8px; }
+    .brand h1 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .myq { display: none; }
+    .myq.show { display: inline-flex; }
+    .cart-top { position: relative; }
+    .cart-top .count {
+      position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+      background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; display: none; align-items: center; justify-content: center;
     }
-    body {
-      padding-top: 56px;
-      font-size: 1rem;
+    .cart-top .count.show { display: inline-flex; }
+
+    /* ── Hero ── */
+    .hero { padding: 18px 0 6px; }
+    .hero-card {
+      background: linear-gradient(135deg, var(--brand) 0%, #23553e 100%); color: #fff; border-radius: 20px;
+      padding: 18px 20px; display: flex; gap: 16px; align-items: center; box-shadow: var(--shadow); position: relative; overflow: hidden;
     }
+    .hero-card::after { content: "\f0f4"; font-family: "Font Awesome 6 Free"; font-weight: 900; position: absolute; right: 18px; bottom: -22px; font-size: 96px; opacity: .08; transform: rotate(-12deg); }
+    .hero-card .ic { width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, .15); display: grid; place-items: center; font-size: 22px; flex: none; }
+    .hero-card h2 { margin: 0; font-size: 17px; }
+    .hero-card p { margin: 2px 0 0; opacity: .9; font-size: 14px; }
+    .closed-card { background: var(--danger-soft); color: var(--danger); border: 1px solid #f6caca; border-radius: 16px; padding: 12px 16px; margin-top: 12px; font-weight: 600; display: none; }
+    .closed-card.show { display: block; }
+
+    /* ── Search + Category chips ── */
+    .filters { position: sticky; top: 64px; z-index: 40; background: var(--bg); padding: 12px 0 10px; }
+    .search { position: relative; }
+    .search i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search .input { padding-left: 40px; border-radius: 999px; height: 44px; }
+    .search .clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); width: 32px; height: 32px; display: none; }
+    .search .clear.show { display: block; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none; border: 1px solid var(--line); background: var(--surface); padding: 7px 14px; border-radius: 999px;
+      font-size: 14px; font-weight: 500; transition: all .15s;
+    }
+    .chip:hover { border-color: #d6cdc2; }
+    .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+    /* ── Product grid ── */
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 6px 0 140px; }
+    @media (min-width: 720px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+    @media (min-width: 1024px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; } }
+    .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+    .card-img { position: relative; aspect-ratio: 1 / 1; background: var(--surface-2); }
+    .card-img img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
+    .card-img .badge { position: absolute; left: 8px; top: 8px; }
+    .card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .card h3 { font-size: 15px; font-weight: 600; margin: 0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card .desc { font-size: 12.5px; color: var(--muted); margin: -4px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .price-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+    .price { font-size: 18px; font-weight: 700; }
+    .price small { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .extra-note { font-size: 12px; color: #a0602a; font-weight: 600; }
+    .sweet-label { font-size: 12px; color: var(--muted); margin-bottom: -4px; }
+    .sweet { display: flex; flex-wrap: wrap; gap: 4px; }
+    .sweet button {
+      border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 0; font-size: 12.5px;
+      flex: 1 1 0; min-width: 0; transition: all .12s;
+    }
+    .sweet button.on { background: var(--accent-soft); border-color: var(--accent); color: #8a4f1c; font-weight: 600; }
+    .actions { display: flex; gap: 8px; margin-top: auto; align-items: center; }
+    .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; height: 38px; flex: none; }
+    .stepper button { width: 32px; height: 100%; border: 0; background: none; font-size: 14px; color: var(--ink); }
+    .stepper button:disabled { color: #ccc; }
+    .stepper span { min-width: 18px; text-align: center; font-weight: 600; }
+    .actions .btn { flex: 1; height: 38px; padding: 0 10px; font-size: 14px; }
+    /* มือถือ: ซ่อนตัวปรับจำนวนบนการ์ด (กดเพิ่มซ้ำ หรือปรับจำนวนในตะกร้าได้) ให้ปุ่มกว้างเต็ม */
+    @media (max-width: 599px) {
+      .card .actions .stepper { display: none; }
+      .card-body { padding: 10px 10px 12px; }
+      .sweet { gap: 3px; }
+      .sweet button { font-size: 12px; }
+    }
+
+    .empty { text-align: center; color: var(--muted); padding: 60px 20px; grid-column: 1 / -1; }
+    .empty i { font-size: 40px; opacity: .4; display: block; margin-bottom: 10px; }
+
+    /* ── Bottom cart bar ── */
+    .cartbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 12px 16px calc(12px + var(--safe-b));
+      transform: translateY(120%); transition: transform .25s ease;
+    }
+    .cartbar.show { transform: none; }
+    .cartbar button {
+      max-width: 640px; margin: 0 auto; width: 100%; display: flex; align-items: center; gap: 12px; border: 0;
+      background: var(--ink); color: #fff; border-radius: 18px; padding: 12px 16px; box-shadow: var(--shadow-lg); text-align: left;
+    }
+    .cartbar .n { background: var(--accent); border-radius: 10px; min-width: 34px; height: 34px; display: grid; place-items: center; font-weight: 700; }
+    .cartbar .mid { flex: 1; line-height: 1.25; }
+    .cartbar .mid b { font-size: 16px; }
+    .cartbar .mid small { display: block; opacity: .75; font-size: 12.5px; }
+    .cartbar .go { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+
+    /* ── Drawer ── */
+    .overlay { position: fixed; inset: 0; background: rgba(30, 24, 20, .45); z-index: 100; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .overlay.show { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed; z-index: 101; background: var(--surface); display: flex; flex-direction: column;
+      left: 0; right: 0; bottom: 0; max-height: 92vh; border-radius: 22px 22px 0 0; transform: translateY(100%); transition: transform .28s ease;
+    }
+    .drawer.show { transform: none; }
+    @media (min-width: 820px) {
+      .drawer { left: auto; top: 0; width: 440px; max-height: none; border-radius: 0; transform: translateX(100%); }
+    }
+    .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .drawer-head h2 { font-size: 18px; margin: 0; }
+    .drawer-body { overflow-y: auto; padding: 8px 18px 0; flex: 1; -webkit-overflow-scrolling: touch; }
+    .drawer-foot { border-top: 1px solid var(--line); padding: 12px 18px calc(14px + var(--safe-b)); background: var(--surface); }
+
+    .line { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--line); }
+    .line img { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: var(--surface-2); flex: none; }
+    .line .info { flex: 1; min-width: 0; }
+    .line .nm { font-weight: 600; font-size: 14.5px; }
+    .line .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .line .row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
+    .line .stepper { height: 32px; }
+    .line .amt { text-align: right; font-weight: 600; }
+    .line .amt small { display: block; font-size: 12px; color: #a0602a; font-weight: 600; }
+    .line .rm { border: 0; background: none; color: var(--muted); padding: 4px; }
+    .line .rm:hover { color: var(--danger); }
+
+    .sumbox { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin: 14px 0; }
+    .sumbox .r { display: flex; justify-content: space-between; padding: 2px 0; font-size: 14px; }
+    .sumbox .r.big { font-size: 17px; font-weight: 700; padding-top: 8px; margin-top: 6px; border-top: 1px solid var(--line); }
+    .sumbox .r.big.warn { color: #a0602a; }
+    .sumbox .r.big.ok { color: var(--brand); }
+    .form-title { font-weight: 700; margin: 6px 0 10px; display: flex; align-items: center; gap: 8px; }
+
+    footer.site { text-align: center; color: var(--muted); font-size: 13px; padding: 0 0 110px; }
+    footer.site a { color: var(--muted); }
+
+    .q-big { font-size: 56px; font-weight: 700; color: var(--brand); line-height: 1; margin: 6px 0; }
   </style>
 </head>
 
 <body>
-  <!-- ╔══🔯══════════════════════════════════    แถบเมนูด้านบน  ════════════════════════════════════════🔯══╗ -->
-  <nav class="navbar navbar-expand-lg navbar-dark bg-primary fixed-top">
-    <div class="container">
-      <img src = "<?=setting[4]?>" width="60px" class="">&nbsp;
-      <a class="navbar-brand" href="#"><?=setting[1]?></a>
-      
-      <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
+  <!-- ═════════ แถบด้านบน ═════════ -->
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <? if (cfg.logo) { ?><img src="<?= cfg.logo ?>" alt=""><? } ?>
+        <h1><?= cfg.shopName ?></h1>
+      </div>
+      <button class="btn btn-soft btn-sm myq" id="btnMyQueue" type="button"><i class="fa-solid fa-receipt"></i> <span></span></button>
+      <button class="icon-btn cart-top" id="btnCartTop" type="button" aria-label="ตะกร้าสินค้า">
+        <i class="fa-solid fa-bag-shopping"></i><span class="count" id="cartTopCount">0</span>
       </button>
-      <div class="collapse navbar-collapse" id="navbarResponsive">
-        <ul class="navbar-nav ml-auto">
-          <li class="nav-item active">
-                  <div style="position: fixed;right: 0;z-index:9999">
-        <!-- Button trigger modal ปุ่มรถเข็นสินค้า -->
-        <button type="button" class="btn btn-danger btn-lg" data-toggle="modal" data-target="#modalOrder" >
-	  รถเข็นสินค้า  <span id="val_items"></span><i class="fa-solid fa-cart-plus"></i>
-  </button>
-
-        <div class="alert alert-danger" role="alert" id="alert_carrito"></div>
-        <div class="alert alert-success" role="alert" id="alert_carrito_success"></div>
-      </div>
-          </li>
-          <li class="nav-item">
-            <div class="text-white"><?=setting[3]?></div>
-          </li>
-        </ul>
-      </div>
     </div>
-  </nav>
-  <!-- ╚══🔯════════════════════════════════════════    end nav     ════════════════════════════════════════🔯══╝ -->
+  </header>
 
-  <!-- ╔══🔯══════════════════════════════════    แสดงเนื้อหาในหน้าเว็บ  ════════════════════════════════════════🔯══╗ -->
-  <div class="container">
-
-    <div class="row">
-
-      <div class="col-lg-3">
-
-        <h5 class="my-4">เลือกหมวดหมู่สินค้าและกาแฟ</h5>
-        <div class="list-group categoriasWrapper">
+  <main class="wrap">
+    <!-- ═════════ แบนเนอร์งบ/ประกาศ ═════════ -->
+    <section class="hero">
+      <div class="hero-card" id="heroCard">
+        <div class="ic"><i class="fa-solid fa-mug-hot"></i></div>
+        <div>
+          <h2 id="heroTitle">สั่งเครื่องดื่มออนไลน์</h2>
+          <p id="heroText"><?= cfg.notice || 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย' ?></p>
         </div>
-
-        <div class="input-group mb-3 my-2">
-          <input type="text" class="form-control" id="txt_search" placeholder="ค้นหา" aria-label="filtrar producto" aria-describedby="button-search">
-          <div class="input-group-append">
-            <button class="btn btn-danger" type="button" id="btn-search" onclick="app.printProduct('Nombre','0');" >ค้นหา</button>
-          </div>
-        </div>
-
       </div>
-      <!-- /.col-lg-3 -->
+      <div class="closed-card" id="closedCard"><i class="fa-solid fa-store-slash"></i> ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้</div>
+    </section>
 
-      <div class="col-lg-9">
-        <h1 class="my-1">&nbsp;</h1>
-        <div class="row productosWrapper">
-          <!-- contenido  -->
-        </div>
-        <!-- /.row -->
+    <!-- ═════════ ค้นหา + หมวดหมู่ ═════════ -->
+    <section class="filters">
+      <div class="search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <label class="sr-only" for="q">ค้นหาเมนู</label>
+        <input class="input" id="q" type="search" placeholder="ค้นหาเมนู เช่น ลาเต้, ชาเขียว" autocomplete="off">
+        <button class="clear" id="qClear" type="button" aria-label="ล้างคำค้น"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <!-- /.col-lg-9 -->
-    </div>
-    <!-- /.row -->
-  </div>
-  <!-- /.container -->
-  <!-- ╚══🔯════════════════════════════════════════    end content     ════════════════════════════════════════🔯══╝ -->
+      <nav class="chips" id="chips" aria-label="หมวดหมู่"></nav>
+    </section>
 
-  <!-- ╔══🔯══════════════════════════════════    แถบด้านล่าง  ════════════════════════════════════════🔯══╗ -->
-  <!-- Footer -->
-  <footer class="py-5 bg-dark">
-    <div class="container">
-      <p class="m-0 text-center text-white">Copyright &copy; <?=setting[1]?> &nbsp;<i class="fa-solid fa-phone"></i>&nbsp;<?=setting[2]?></p>
-    </div>
-    <!-- /.container -->
+    <!-- ═════════ รายการสินค้า ═════════ -->
+    <section class="grid" id="grid" aria-live="polite"></section>
+  </main>
+
+  <footer class="site">
+    © <?= cfg.shopName ?><? if (cfg.phone) { ?> · <i class="fa-solid fa-phone"></i> <?= cfg.phone ?><? } ?>
+    · <a href="<?= appUrl ?>?page=admin">ผู้ดูแล</a>
   </footer>
-  <!-- ╚══🔯════════════════════════════════════════    end footer     ════════════════════════════════════════🔯══╝ -->
 
-  <!-- ╔══🔯══════════════════════════════════    ฟอร์ม POPUP MODAL  ════════════════════════════════════════🔯══╗ -->
-
-  <!-- Modal -->
-  <div class="modal fade" id="modalOrder" tabindex="-1" role="dialog" aria-labelledby="modalOrderLabel"
-    aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="exampleModalLabel">สรุปรายการซื้อสินค้า</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-        </div>
-        <div class="modal-body">
-
-          <div class="alert alert-danger" role="alert" id="alert_pedido"> </div>
-          <div class="alert alert-success" role="alert" id="alert_pedido_sucess"> </div>
-
-          <table class="table table-striped table-sm" id="tbl_carts">
-            <thead class="bg-dark text-white">
-              <tr>
-                <th scope="col">สินค้า</th>
-                <th scope="col">ราคา</th>
-                <th scope="col">จำนวน</th>
-                <th scope="col">รวม</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-            </tbody>
-          </table>
-          <h5 class="text-center text-danger mb-3">รวมเป็นเงินทั้งสิ้น <span id="val_total"></span> บาท</h5>
-
-          <!-- ╔══🔯══════════════════════════════════    ฟอร์ม กรอกรายละเอียดผู้สั่งซื้อสินค้า  ════════════════════════════════════════🔯══╗ -->
-          <form class="border border-primary p-3 rounded-lg">
-            <h5 class="text-primary text-center">กรอกรายละเอียดผู้สั่งซื้อสินค้า</h5>
-            <div class="form-group row">
-              <label for="txt_nombre" class="col-sm-4 col-form-label"><i class="fa-solid fa-user "></i>&nbsp;ชื่อผู้สั่ง</label>
-              <div class="col-sm-8">
-                <input type="text" class="form-control form-control-sm" id="txt_nombre"/>
-
-              </div>
-            </div>
-            
-            <!-- นำคอมเมนต์ออก เพื่อให้กรอกเบอร์โทรได้ -->
-            <!-- <div class="form-group row">
-              <label for="txt_celular" class="col-sm-4 col-form-label"><i class="fa-solid fa-phone "></i>&nbsp; เบอร์โทร</label>
-              <div class="col-sm-8">
-                <input type="text" class="form-control form-control-sm" id="txt_celular"/>
-              </div>
-            </div> -->
-
-            <div class="form-group row">
-              <label for="txt_direccion" class="col-sm-4 col-form-label"><i class="fa-solid fa-address-card "></i>&nbsp;รายละเอียดเพิ่มเติม</label>
-              <div class="col-sm-8">
-                <textarea class="form-control form-control-sm" id="txt_direccion" rows="2"></textarea>
-              </div>
-            </div>
-          </form>
-          <!-- ╚══🔯════════════════════════════════════════    end Form      ════════════════════════════════════════🔯══╝ -->
-
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-success" onclick="app.savePedido();">ยืนยันการซื้อสินค้า</button>
-          <button type="button" class="btn btn-warning" id="modal_cerrar" data-dismiss="modal">ยกเลิก</button>
-
-        </div>
-      </div>
-    </div>
+  <!-- ═════════ แถบตะกร้าด้านล่าง ═════════ -->
+  <div class="cartbar" id="cartbar">
+    <button type="button" id="btnCartBar">
+      <span class="n" id="cbCount">0</span>
+      <span class="mid"><b id="cbTotal">0 บาท</b><small id="cbExtra"></small></span>
+      <span class="go">ดูตะกร้า <i class="fa-solid fa-chevron-right"></i></span>
+    </button>
   </div>
-  <!-- ╚══🔯════════════════════════════════════════    end Modal      ════════════════════════════════════════🔯══╝ -->
 
+  <!-- ═════════ ตะกร้า (Drawer) ═════════ -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-head">
+      <h2 id="drawerTitle"><i class="fa-solid fa-bag-shopping"></i> ตะกร้าของฉัน</h2>
+      <button class="icon-btn" id="btnClose" type="button" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="drawer-body">
+      <div id="cartLines"></div>
+      <div class="sumbox" id="sumbox"></div>
+      <form id="orderForm" autocomplete="on" onsubmit="return false">
+        <div class="form-title"><i class="fa-solid fa-user"></i> ข้อมูลผู้สั่ง</div>
+        <label class="field"><span>ชื่อผู้สั่ง *</span>
+          <input class="input" id="fName" name="name" maxlength="80" placeholder="ชื่อ หรือชื่อเล่น" required></label>
+        <label class="field"><span>เบอร์โทร <small>(ไม่บังคับ)</small></span>
+          <input class="input" id="fPhone" name="tel" type="tel" inputmode="tel" maxlength="20" placeholder="08x-xxx-xxxx"></label>
+        <label class="field"><span>หมายเหตุ <small>(ไม่บังคับ)</small></span>
+          <textarea class="input" id="fNote" maxlength="300" rows="2" placeholder="เช่น แผนก / โต๊ะ / ไม่ใส่น้ำแข็ง"></textarea></label>
+      </form>
+    </div>
+    <div class="drawer-foot">
+      <button class="btn btn-block" id="btnSubmit" type="button" style="height:50px;font-size:16px">
+        <i class="fa-solid fa-check"></i> <span>ยืนยันการสั่ง</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>window.__CFG__ = <?!= cfgJson ?>;</script>
   <?!= include('js'); ?>
 </body>
-
 </html>

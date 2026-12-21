@@ -1,0 +1,316 @@
+<script src='https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js'></script>
+<script src='https://getbootstrap.com/docs/4.5/dist/js/bootstrap.bundle.min.js'></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+ <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+	
+var app = window.app || {},
+business_paypal = '';
+
+(function($){
+	'use strict';
+	app.init = function(){
+        var cart = (JSON.parse(localStorage.getItem('cart')) != null) ? JSON.parse(localStorage.getItem('cart')) : {Total:0.0,Items:0,Data:[]};
+        app.printCart(cart);
+	}
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดแคตาล็อกสินค้า ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	    
+    app.categoryLoad = function(category){
+       
+       var category_json=JSON.parse(category);
+       var wrapper = $('.categoriasWrapper');
+       var order = '';
+       var categorias  = [];
+       for (var i = 0; i < category_json.user.length; i++) {  
+           order+= ' <a href="#" class="list-group-item" onclick="app.printProduct(\'Categoria\',\''+category_json.user[i].categoria+'\');" >'+category_json.user[i].categoria+'</a>';            
+        }
+       
+        wrapper.html(order)
+		localStorage.setItem('category_json',JSON.stringify(category_json))
+	}
+
+
+    app.printProduct= function(print,filter){
+        
+        var product_json=JSON.parse(localStorage.getItem('product_json'));
+      	var wrapper = $('.productosWrapper');
+     	var order = '';
+	
+        for (var i = 0; i < product_json.user.length; i++) {             
+
+			if(product_json.user[i].stock > 0){
+                
+                if(print=="Categoria" && filter!="แสดงสินค้าทั้งหมด"){
+                  if(product_json.user[i].categoria != filter){
+                    continue;
+                  }
+                }
+                if(print=="Nombre"){
+                  if((product_json.user[i].producto).toUpperCase().includes(($("#txt_search").val()).toUpperCase()) == false ){
+                    continue;
+                  }
+                }
+                
+				order+= '<div class="col-lg-4 col-md-6 mb-4">'
+                order+= '<div class="card h-100">'
+                order+= '<a href="#"><img class="card-img-top" src="'+product_json.user[i].imagen+'" alt="'+product_json.user[i].producto+'"></a>'
+                order+= '<div class="card-body">'
+                order+= '<h4 class="card-title">'
+                order+= '<a href="#">'+product_json.user[i].producto+'</a>'
+                order+= '</h4>'
+                order+= '<h5>'+product_json.user[i].precio+' บาท</h5>'
+                order+= '<p class="card-text">'+product_json.user[i].descripcion+'</p>'
+                order+= '</div>'
+                order+= '<div class="card-footer px-3 py-3">'
+                
+                // ตรวจสอบข้อมูลเปอร์เซ็นต์ ถ้ามีให้สร้าง Dropdown สำหรับแต่ละเมนู
+                if(product_json.user[i].percentage && product_json.user[i].percentage.toString().trim() !== "") {
+                    let percents = product_json.user[i].percentage.toString().split(',');
+                    order+= '<select class="form-control form-control-sm mb-2" id="sel_percent_'+product_json.user[i].id+'">';
+                    for(let p=0; p<percents.length; p++) {
+                        order+= '<option value="'+percents[p].trim()+'%">หวาน '+percents[p].trim()+'%</option>';
+                    }
+                    order+= '</select>';
+                }
+
+                order+= '<div class="input-group">'
+                order+= '<input type="text" class="form-control" id="txtcantidad_'+product_json.user[i].id+'" name="txtcantidad_'+product_json.user[i].id+'"  placeholder="ระบุจำนวน" aria-label="Cantidad" aria-describedby="button-addon2">'
+                order+= '<div class="input-group-append">'
+                order+= '<button class="btn btn-warning btn-sm" type="button" onclick="app.addtoCart('+product_json.user[i].id+');" >เพิ่ม'
+                order+='<i class="fa-solid fa-cart-arrow-down"></i>'
+                order+= '</button>'
+                order+= '</div>'
+                order+= '</div>' // ปิด input-group
+                
+                order+= '</div>' // ปิด card-footer
+                order+= '</div>' // ปิด card h-100
+                order+= '</div>' // ปิด col-lg-4
+                
+			}
+
+		}
+		wrapper.html(order);
+        
+    }
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดสินค้า ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	    
+	app.productLoad = function(producto_string){
+       
+       var product_json=JSON.parse(producto_string);
+       localStorage.setItem('product_json',JSON.stringify(product_json));
+       app.printProduct("Categoria","แสดงสินค้าทั้งหมด");
+       
+	}
+    
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ลบสินค้าออกจากตะกร้า ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	    
+    app.deleteCart = function(id){
+       
+        var cart = (JSON.parse(localStorage.getItem('cart')) != null) ? JSON.parse(localStorage.getItem('cart')) : {Total:0.0,Items:0,Data:[]};
+        for (var i = 0; i < cart.Data.length; i++) {             
+            if(cart.Data[i].id==id){
+              cart.Total=parseFloat(parseFloat(cart.Total).toFixed(2)-parseFloat(cart.Data[i].subtotal).toFixed(2)).toFixed(2);
+              cart.Items=parseInt(cart.Items) - 1;   
+              cart.Data.splice(i,1);                  
+              break;
+            }    
+        }
+        localStorage.setItem('cart',JSON.stringify(cart));
+        app.printCart(cart);
+        $("#alert_pedido_sucess").text("ลบรายการแล้ว");
+                $("#alert_pedido_sucess").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_pedido_sucess").slideUp(500);
+        });  
+    }
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 กดปุ่มตะกร้า ให้แสดงรายการสั่งซื้อ ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	    
+    app.printCart = function (cart){
+    
+        $('#tbl_carts tbody').empty();
+        for (var i = 0; i < cart.Data.length; i++) {             
+          var newRow =  '<tr><td>'+cart.Data[i].producto+'</td><td>'+cart.Data[i].precio+' บาท</td><td>'+cart.Data[i].cantidad+'</td><td>'+cart.Data[i].subtotal+' บาท</td>';
+          newRow+= ' <td><button type="button" onclick="app.deleteCart('+cart.Data[i].id+');" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash-can"></i>';
+          newRow+= '</svg></button></td></tr>';
+          $("#tbl_carts tbody").append(newRow);         
+        }     
+        $('#val_total').text(cart.Total);
+        $('#val_items').text(cart.Items);
+        $("#alert_pedido").hide();
+        $("#alert_carrito").hide();
+        $("#alert_pedido_sucess").hide();               
+        $("#alert_carrito_success").hide(); 
+        
+    }
+	
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 เพิ่มสินค้าลงในตะกร้า ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+    app.addtoCart = function(id){
+	
+        var product_json = JSON.parse(localStorage.getItem('product_json'));
+        for (var i = 0; i < product_json.user.length; i++) {             
+         if(product_json.user[i].id==id){
+            var cant = isNaN(parseInt($('#txtcantidad_'+id).val())) ? 0 : parseInt($('#txtcantidad_'+id).val());  
+            if (cant == 0){
+                
+                $("#alert_carrito").text("โปรดระบุจำนวนสินค้า");
+                $("#alert_carrito").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_carrito").slideUp(500);
+                });
+              break;
+            }
+            if (cant >= product_json.user[i].stock){
+                $("#alert_carrito").text("ไม่มีรายการสินค้า");
+                $("#alert_carrito").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_carrito").slideUp(500);
+                });               
+              break;
+            }
+            
+            //CAPTURANDO EL TOTAL
+            var cart = (JSON.parse(localStorage.getItem('cart')) != null) ? JSON.parse(localStorage.getItem('cart')) : {Total:0.0,Items:0,Data:[]};
+            var existe_producto=0;
+            for (var ij = 0; ij < cart.Data.length; ij++) {             
+                if(cart.Data[ij].id==id){
+                  existe_producto=1;             
+                  break;
+                }    
+            }
+            if (existe_producto==1){
+                $("#alert_carrito").text("มีสินค้านี้แล้ว");
+                $("#alert_carrito").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_carrito").slideUp(500);
+                });               
+              break;
+            }
+            
+            // ดึงค่าเปอร์เซ็นต์ความหวานแนบไปกับชื่อสินค้า ถ้ามีการเลือก
+            var sweetness = $('#sel_percent_'+id).length ? ' (' + $('#sel_percent_'+id).val() + ')' : '';
+            var finalProductName = product_json.user[i].producto + sweetness;
+
+            var sub_total= parseFloat((cant * product_json.user[i].precio)).toFixed(2);
+            var total= parseFloat(sub_total)+parseFloat(cart.Total);
+            cart.Total=parseFloat(total).toFixed(2) ;
+            cart.Items=1+cart.Items;
+            
+            // นำ finalProductName ไปใช้บันทึก
+            cart.Data.push({id:product_json.user[i].id,producto:finalProductName,precio:product_json.user[i].precio,medida:product_json.user[i].medida,imagen:product_json.user[i].imagen,cantidad:parseInt(cant),subtotal:sub_total});
+            
+            localStorage.setItem('cart',JSON.stringify(cart));
+            $('#txtcantidad_'+id).val("");
+            app.printCart(cart);
+             $("#alert_carrito_success").text("เพิ่มในรถเข็นเรียบร้อย");
+                $("#alert_carrito_success").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_carrito_success").slideUp(500);
+             });       
+            break;
+          }
+	   }
+    }
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 บันทึกฟอร์ม ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+	app.savePedido = function(){
+		var fullName= $('#txt_nombre').val();
+		var address=$('#txt_direccion').val();
+		var phone =$('#txt_celular').val(); // รับค่าเบอร์โทรกลับมาตามปกติ
+        
+        if(undefined == fullName || null == fullName || fullName == '' || fullName.length==0){
+			 $("#alert_pedido").text("ใส่ชื่อคนสั่ง");
+                $("#alert_pedido").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_pedido").slideUp(500);
+            });  
+                
+			return false;
+		}
+
+		 /*if(undefined == phone || null == phone || phone == '' || phone.length==0){
+			    $("#alert_pedido").text("โปรดระบุเบอร์โทร"); // เปลี่ยนข้อความแจ้งเตือน
+                $("#alert_pedido").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_pedido").slideUp(500);
+            });
+			return false;
+		 }*/
+        var cart = (JSON.parse(localStorage.getItem('cart')) != null) ? JSON.parse(localStorage.getItem('cart')) : {Total:0,Items:0,Data:[]};      
+        if(cart.Items == 0 || cart.Data.length == 0){
+            $("#alert_pedido").text("เพิ่มสินค้าลงตะกร้า");
+                $("#alert_pedido").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_pedido").slideUp(500);
+            });
+	      return false;
+        }
+        var order ='-';
+        for (var i = 0; i < cart.Data.length; i++) {             
+            order+=cart.Data[i].producto+' '+ cart.Data[i].cantidad + ' '+cart.Data[i].medida +' x '+cart.Data[i].precio+' = '+cart.Data[i].subtotal+"\n";
+        }
+    Swal.fire({ title: 'รอสักครู่..' });
+    Swal.showLoading();
+        google.script.run.withSuccessHandler(app.savePedidoSuccess).saveData(fullName,address,phone,order,cart.Total);
+	}
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 บันทึกฟอร์มสำเร็จ ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+    app.savePedidoSuccess = function (mensaje){
+      Swal.fire({
+          position: "center",
+          icon: "success",
+          title: "การสั่งซื้อสินค้าสำเร็จ",
+          showConfirmButton: false,
+          timer: 1500
+          });
+        localStorage.removeItem('cart');
+        $('#txt_nombre').val("");
+		$('#txt_direccion').val("");
+		$('#txt_celular').val("");    
+        $('#modal_cerrar').click(); 
+        app.init();
+            $("#alert_carrito_success").text(mensaje);
+                $("#alert_carrito_success").fadeTo(2000, 500).slideUp(500, function() {
+                  $("#alert_carrito_success").slideUp(500);
+            });
+    }
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 อัปเดตฟอร์มสั่งซื้อสินค้า ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+
+  app.updatePayForm = function(){
+
+		var cart = (JSON.parse(localStorage.getItem('cart')) != null) ? JSON.parse(localStorage.getItem('cart')) : {items : []} ;
+		var statics = '<form action="#" method="post"><input type="hidden" name="cmd" value="_cart"><input type="hidden" name="upload" value="1"><input type="hidden" name="currency_code" value="USD" /><input type="hidden" name="business" value="'+business_paypal+'">';
+		var dinamic = '';
+		var wrapper = $('#submitForm');
+		wrapper.html('');
+		
+		if(undefined != cart && null != cart && cart != ''){
+			var i = 1;
+            var pedido="";
+			_.forEach(cart.items, function(prod, key) {
+            // SE CREAN LOS HIDDEN;
+					dinamic += '<input type="hidden" name="item_name_'+i+'" value="'+prod.name+'">';
+					dinamic += '<input type="hidden" name="amount_'+i+'" value="'+prod.price+'">';
+					dinamic += '<input type="hidden" name="item_number_'+i+'" value="'+prod.id+'" />';
+					dinamic += '<input type="hidden" name="quantity_'+i+'" value="'+prod.cant+'" />';
+					dinamic += '<input type="hidden" name="sub_total_'+i+'" value="'+(prod.cant*prod.price)+'" />';
+                    pedido += prod.name+" "+prod.cant+" "+prod.measure +" x "+prod.price +" = "+parseFloat(prod.cant*prod.price).toFixed(2) +"\n";                     
+				i++;
+			})
+
+			statics += dinamic + '<input type="hidden" name="txt_pedido" id="txt_pedido" value="'+pedido+'"/><button type="button" onclick="app.savePedido();" class="pay">Realizar Pedido &nbsp;<i class="ion-chevron-right"></i></button></form>'
+
+			wrapper.html(statics)
+		}
+	}
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดสินค้าจากชีต ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+	$(document).ready(function(){
+		app.init()
+        google.script.run.withSuccessHandler(app.productLoad).productLoad();
+        google.script.run.withSuccessHandler(app.categoryLoad).categoryLoad();
+	})
+
+})(jQuery)
+
+// ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดหน้าเว็บ ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱	
+window.onload = ()=>{
+  Swal.fire({ title: 'รอสักครู่..' });
+  Swal.showLoading();
+   setTimeout(() => {
+            Swal.close();
+        }, 2000)
+}
+	
+</script>

@@ -166,6 +166,25 @@
     .mo li .sw { color: #a0602a; font-size: 12px; font-weight: 600; }
     .mo-note { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #6b615a; }
     .mo-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; border-top: 1px dashed var(--line); padding-top: 8px; }
+    .hidden { display: none !important; }
+    .otabs { display: flex; gap: 4px; margin: 10px 18px 0; background: #efeae3; border-radius: 999px; padding: 4px; }
+    .otabs button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 7px 10px; font-weight: 600; color: var(--muted); font-size: 14px; }
+    .otabs button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+    .ov-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+    .ov-stats div { background: var(--surface-2); border-radius: 12px; padding: 8px; text-align: center; }
+    .ov-stats b { display: block; font-size: 20px; line-height: 1.2; }
+    .ov-stats span { font-size: 12px; color: var(--muted); }
+    .ov-stats .w b { color: #a0602a; } .ov-stats .o b { color: var(--brand); }
+    .ov-h { font-size: 14px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; }
+    .ov-menu { list-style: none; margin: 0; padding: 0; }
+    .ov-menu li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+    .ov-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 6px; }
+    .ov-row.me { border-color: var(--brand); background: var(--brand-soft); }
+    .ov-q { font-weight: 700; min-width: 40px; line-height: 1.1; }
+    .ov-q small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+    .ov-b { flex: 1; min-width: 0; font-size: 14px; }
+    .ov-i { font-size: 12.5px; color: #6b615a; margin-top: 2px; }
+    .ov-i .sw { color: #a0602a; font-weight: 600; }
     .mo-a { display: flex; gap: 8px; }
     .mo-a .btn { flex: 1; }
     .mo-hint { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 4px; }
@@ -267,13 +286,17 @@
   <!-- ═════════ ออเดอร์ของฉัน (Drawer) ═════════ -->
   <aside class="drawer" id="ordersDrawer" role="dialog" aria-modal="true" aria-labelledby="ordersTitle">
     <div class="drawer-head">
-      <h2 id="ordersTitle"><i class="fa-solid fa-receipt"></i> <span data-i18n="myOrders">ออเดอร์ของฉัน</span></h2>
+      <h2 id="ordersTitle"><i class="fa-solid fa-receipt"></i> <span data-i18n="orders">ออเดอร์</span></h2>
       <div style="display:flex;gap:8px">
         <button class="icon-btn" id="btnOrdersRefresh" type="button" data-i18n-aria="refresh" aria-label="รีเฟรช"><i class="fa-solid fa-rotate"></i></button>
         <button class="icon-btn" id="btnOrdersClose" type="button" data-i18n-aria="close" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>
       </div>
     </div>
-    <div class="drawer-body" style="padding-bottom:calc(18px + var(--safe-b))"><div id="myOrdersList"></div></div>
+    <nav class="otabs" id="ordersTabs">
+      <button type="button" data-tab="mine" class="on"><i class="fa-solid fa-user"></i> <span data-i18n="tabMine">ของฉัน</span></button>
+      <button type="button" data-tab="all"><i class="fa-solid fa-users"></i> <span data-i18n="tabAll">ภาพรวมวันนี้</span></button>
+    </nav>
+    <div class="drawer-body" style="padding-bottom:calc(18px + var(--safe-b))"><div id="myOrdersList"></div><div id="overviewList" class="hidden"></div></div>
   </aside>
 
   <div class="toast" id="toast" role="status"></div>

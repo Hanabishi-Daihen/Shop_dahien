@@ -7,14 +7,15 @@
     th: {
       cart: 'ตะกร้าสินค้า', close: 'ปิด', clear: 'ล้างคำค้น', search: 'ค้นหาเมนู', searchPh: 'ค้นหาเมนู เช่น ลาเต้, ชาเขียว',
       heroTitle: 'สั่งเครื่องดื่มออนไลน์', heroText: 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย',
-      budgetTitle: 'งบบริษัท แก้วละ {b}', budgetText: 'เมนูที่ราคาเกินงบ ผู้สั่งจ่ายส่วนต่างเอง',
+      budgetTitle: 'งบบริษัท คนละ {b}', budgetText: 'คนละ 1 แก้วต่อวัน · เกินงบจ่ายส่วนต่างเอง · แก้วที่ 2 ขึ้นไปจ่ายเต็มราคา',
+      budgetUsedTitle: 'วันนี้คุณใช้สิทธิ์งบบริษัทแล้ว', budgetUsedText: 'ออเดอร์เพิ่มเติมของวันนี้ จ่ายเต็มราคา',
       closedBanner: 'ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้', closedShort: 'ร้านปิดรับออเดอร์ชั่วคราว',
       all: 'ทั้งหมด', inBudget: 'ในงบ', payMore: 'จ่ายเพิ่ม {n}', sweetness: 'ระดับความหวาน', sweet: 'หวาน {s}%',
       addToCart: 'ใส่ตะกร้า', dec: 'ลด', inc: 'เพิ่ม', remove: 'ลบรายการ',
       noResult: 'ไม่พบเมนูที่ค้นหา', showAll: 'ดูเมนูทั้งหมด',
       viewCart: 'ดูตะกร้า', items: '{n} รายการ', extraToPay: 'ส่วนต่างที่ต้องจ่ายเอง {m}', allInBudget: 'อยู่ในงบทั้งหมด ไม่ต้องจ่ายเพิ่ม 🎉',
       myCart: 'ตะกร้าของฉัน', cartEmpty: 'ยังไม่มีสินค้าในตะกร้า', perUnit: '{m}/{u}', diff: 'ส่วนต่าง {n}',
-      total: 'รวม {n} รายการ', companyPays: 'บริษัทจ่าย (งบ {b}/แก้ว)', youPay: 'ส่วนต่างที่คุณต้องจ่าย', noExtra: 'คุณไม่ต้องจ่ายเพิ่ม',
+      total: 'รวม {n} รายการ', companyPays: 'งบบริษัท (1 แก้ว ไม่เกิน {b})', budgetUsedRow: 'ใช้สิทธิ์งบของวันนี้แล้ว', budgetCup: 'ใช้งบ', youPay: 'ส่วนต่างที่คุณต้องจ่าย', noExtra: 'คุณไม่ต้องจ่ายเพิ่ม',
       amountDue: 'ยอดที่ต้องชำระ', confirm: 'ยืนยันการสั่ง', confirmExtra: 'ยืนยันการสั่ง · จ่ายเพิ่ม {m}', confirmTotal: 'ยืนยันการสั่ง · {m}',
       customer: 'ข้อมูลผู้สั่ง', name: 'ชื่อผู้สั่ง', namePh: 'ชื่อ หรือชื่อเล่น', phone: 'เบอร์โทร', note: 'หมายเหตุ', optional: '(ไม่บังคับ)',
       notePh: 'เช่น แผนก / โต๊ะ / ไม่ใส่น้ำแข็ง', admin: 'ผู้ดูแล',
@@ -31,19 +32,23 @@
       refresh: 'รีเฟรช', reorder: 'สั่งอีกครั้ง', reordered: 'เพิ่มรายการเดิมลงตะกร้าแล้ว', reorderSome: 'บางเมนูหมดแล้ว เพิ่มเฉพาะที่ยังมี',
       reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…',
       cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
-      cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ'
+      cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ',
+      orders: 'ออเดอร์', tabMine: 'ของฉัน', tabAll: 'ภาพรวมวันนี้', ovOrders: 'ออเดอร์', ovCups: 'แก้ว', ovPending: 'รอทำ', ovDone: 'เสร็จแล้ว',
+      ovMenu: 'สรุปเมนูวันนี้', ovList: 'ออเดอร์ทั้งหมดวันนี้', ovEmpty: 'วันนี้ยังไม่มีออเดอร์', ovOff: 'ร้านปิดการแสดงภาพรวม', you: 'ของฉัน',
+      ovHint: 'แสดงเฉพาะเลขคิว ชื่อ เมนู และสถานะ', budgetUsedNote: 'วันนี้ใช้สิทธิ์งบไปแล้ว ออเดอร์นี้จึงจ่ายเต็มราคา'
     },
     en: {
       cart: 'Cart', close: 'Close', clear: 'Clear search', search: 'Search menu', searchPh: 'Search e.g. latte, green tea',
       heroTitle: 'Order drinks online', heroText: 'Pick a drink, choose the sweetness, and place your order.',
-      budgetTitle: 'Company budget: {b} per cup', budgetText: 'For drinks over budget, you pay the difference.',
+      budgetTitle: 'Company budget: {b} per person', budgetText: '1 cup per person per day · pay any amount over budget · extra cups are full price',
+      budgetUsedTitle: 'You have used today\'s company budget', budgetUsedText: 'Any further orders today are full price',
       closedBanner: 'The shop is not taking orders right now. You can still browse the menu.', closedShort: 'Not taking orders right now',
       all: 'All', inBudget: 'In budget', payMore: 'Pay +{n}', sweetness: 'Sweetness', sweet: 'Sweet {s}%',
       addToCart: 'Add', dec: 'Decrease', inc: 'Increase', remove: 'Remove',
       noResult: 'No drinks found', showAll: 'Show all',
       viewCart: 'View cart', items: '{n} items', extraToPay: 'You pay {m} extra', allInBudget: 'All within budget — nothing to pay 🎉',
       myCart: 'My cart', cartEmpty: 'Your cart is empty', perUnit: '{m}/{u}', diff: 'Extra {n}',
-      total: 'Total ({n} items)', companyPays: 'Company pays (budget {b}/cup)', youPay: 'You pay', noExtra: 'Nothing extra to pay',
+      total: 'Total ({n} items)', companyPays: 'Company budget (1 cup, up to {b})', budgetUsedRow: 'Today\'s budget already used', budgetCup: 'Budget', youPay: 'You pay', noExtra: 'Nothing extra to pay',
       amountDue: 'Amount due', confirm: 'Place order', confirmExtra: 'Place order · pay {m}', confirmTotal: 'Place order · {m}',
       customer: 'Your details', name: 'Name', namePh: 'Your name or nickname', phone: 'Phone', note: 'Note', optional: '(optional)',
       notePh: 'e.g. department / table / no ice', admin: 'Admin',
@@ -60,19 +65,23 @@
       refresh: 'Refresh', reorder: 'Order again', reordered: 'Added the same items to your cart', reorderSome: 'Some items are sold out — added the rest',
       reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…',
       cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
-      cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel'
+      cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel',
+      orders: 'Orders', tabMine: 'Mine', tabAll: 'Today', ovOrders: 'Orders', ovCups: 'Cups', ovPending: 'Waiting', ovDone: 'Ready',
+      ovMenu: 'Today\'s menu summary', ovList: 'All orders today', ovEmpty: 'No orders yet today', ovOff: 'The overview is turned off', you: 'You',
+      ovHint: 'Shows queue number, name, drinks and status only', budgetUsedNote: 'Today\'s budget was already used, so this order is full price'
     },
     ja: {
       cart: 'カート', close: '閉じる', clear: '検索をクリア', search: 'メニュー検索', searchPh: 'メニューを検索（例：ラテ、緑茶）',
       heroTitle: 'ドリンクをオンライン注文', heroText: 'メニューと甘さを選んで、注文してください。',
-      budgetTitle: '会社負担：1杯 {b}まで', budgetText: '予算を超える差額はご自身でお支払いください。',
+      budgetTitle: '会社負担：お一人様 {b}まで', budgetText: '1日1杯まで · 予算超過分はご自身で · 2杯目以降は全額お支払い',
+      budgetUsedTitle: '本日の会社負担はご利用済みです', budgetUsedText: '本日の追加注文は全額お支払いとなります',
       closedBanner: 'ただいま注文の受付を停止しています。メニューの閲覧のみ可能です。', closedShort: '注文受付停止中',
       all: 'すべて', inBudget: '予算内', payMore: '差額 {n}', sweetness: '甘さ', sweet: '甘さ {s}%',
       addToCart: 'カートへ', dec: '減らす', inc: '増やす', remove: '削除',
       noResult: '該当するメニューがありません', showAll: 'すべて表示',
       viewCart: 'カートを見る', items: '{n}点', extraToPay: '差額 {m} をお支払いください', allInBudget: 'すべて予算内です 🎉',
       myCart: 'カート', cartEmpty: 'カートは空です', perUnit: '{m}/{u}', diff: '差額 {n}',
-      total: '合計（{n}点）', companyPays: '会社負担（1杯 {b}まで）', youPay: 'お客様のお支払い', noExtra: '追加のお支払いはありません',
+      total: '合計（{n}点）', companyPays: '会社負担（1杯・{b}まで）', budgetUsedRow: '本日の会社負担は利用済み', budgetCup: '会社負担', youPay: 'お客様のお支払い', noExtra: '追加のお支払いはありません',
       amountDue: 'お支払い金額', confirm: '注文を確定', confirmExtra: '注文を確定 · 差額 {m}', confirmTotal: '注文を確定 · {m}',
       customer: 'ご注文者情報', name: 'お名前', namePh: 'お名前またはニックネーム', phone: '電話番号', note: '備考', optional: '（任意）',
       notePh: '例：部署 / 席 / 氷なし', admin: '管理者',
@@ -89,7 +98,10 @@
       refresh: '更新', reorder: 'もう一度注文', reordered: '同じ商品をカートに追加しました', reorderSome: '一部の商品は売り切れのため、残りを追加しました',
       reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…',
       cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
-      cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした'
+      cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした',
+      orders: '注文', tabMine: '自分の注文', tabAll: '本日の全注文', ovOrders: '注文', ovCups: '杯', ovPending: '準備待ち', ovDone: '完成',
+      ovMenu: '本日のメニュー集計', ovList: '本日の注文一覧', ovEmpty: '本日の注文はまだありません', ovOff: '全体表示は無効になっています', you: 'あなた',
+      ovHint: '番号・お名前・ドリンク・状況のみ表示しています', budgetUsedNote: '本日の会社負担は利用済みのため、この注文は全額お支払いです'
     }
   };
   var UNITS = {
@@ -99,7 +111,7 @@
   var STATUS_KEY = { 'รอทำ': 'st_new', 'เสร็จแล้ว': 'st_done', 'ยกเลิก': 'st_cancel' };
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 สถานะของหน้า ▰▱▰▱▰▱▰▱▰▱
-  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', MY_KEY = 'my_orders_v1', LANG_KEY = 'lang_v1', MAX_QTY = 20;
+  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', MY_KEY = 'my_orders_v1', LANG_KEY = 'lang_v1', DEVICE_KEY = 'device_v1', MAX_QTY = 20;
   var S = {
     settings: window.__CFG__ || { budget: 0, shopOpen: true },
     products: [], byId: {}, categories: [], catMap: {},
@@ -108,6 +120,9 @@
     cart: readJson(CART_KEY, []),
     my: readJson(MY_KEY, []),    // [{ id, key, day, queue }] ออเดอร์ที่สั่งจากเครื่องนี้ (ล่าสุดก่อน)
     myOrders: null, myLoading: false,
+    device: deviceId(),
+    budgetAvail: true,         // วันนี้ชื่อนี้/เครื่องนี้ยังมีสิทธิ์งบบริษัทไหม (server ยืนยันอีกครั้งตอนสั่ง)
+    tab: 'mine', overview: null, ovLoading: false,
     lang: detectLang(),
     loading: true, submitting: false
   };
@@ -115,6 +130,18 @@
   var $ = function (id) { return document.getElementById(id); };
   function readJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  /** รหัสสุ่มประจำเบราว์เซอร์ — ใช้นับสิทธิ์งบคนละ 1 แก้ว/วัน (กันเปลี่ยนชื่อแล้วสั่งซ้ำ) */
+  function deviceId() {
+    var id = null;
+    try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+    if (!/^[0-9a-f]{16,32}$/.test(id || '')) {
+      var a = new Uint8Array(12);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      id = Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+    }
+    return id;
+  }
   function detectLang() {
     var saved = null;
     try { saved = localStorage.getItem(LANG_KEY); } catch (e) {}
@@ -162,11 +189,32 @@
     });
   }
 
-  /** งบต่อแก้ว — ต้องตรงกับ calcLine_ ใน Code.gs */
-  function calc(price, qty) {
-    var b = S.settings.budget || 0, sub = r2(price * qty);
-    var company = b > 0 ? r2(Math.min(price, b) * qty) : 0;
-    return { sub: sub, company: company, extra: r2(sub - company) };
+  /** งบบริษัท: คนละ 1 แก้วต่อวัน ไม่เกินงบ — ใช้กับแก้วที่ได้ประโยชน์มากที่สุด (ต้องตรงกับ applyBudget_ ใน Code.gs) */
+  function applyBudget(lines) {
+    var b = S.settings.budget || 0, best = -1, cover = 0;
+    if (b > 0 && S.budgetAvail) lines.forEach(function (l, i) { var c = Math.min(l.p.price, b); if (c > cover) { cover = c; best = i; } });
+    lines.forEach(function (l, i) {
+      var sub = r2(l.p.price * l.it.qty), company = i === best ? r2(cover) : 0;
+      l.c = { sub: sub, company: company, extra: r2(sub - company), budget: i === best };
+    });
+    return lines;
+  }
+  function budgetOn() { return S.settings.budget > 0 && S.budgetAvail; }
+
+  /** ถาม server ว่าชื่อ/เครื่องนี้ยังมีสิทธิ์งบวันนี้ไหม */
+  var budgetTimer, budgetSeq = 0;
+  function refreshBudget(delay) {
+    if (!(S.settings.budget > 0)) return;
+    clearTimeout(budgetTimer);
+    budgetTimer = setTimeout(function () {
+      var seq = ++budgetSeq;
+      run('getBudgetStatus', $('fName').value.trim(), S.device).then(function (r) {
+        if (seq !== budgetSeq || r.available === S.budgetAvail) return;
+        S.budgetAvail = r.available;
+        renderHero(); renderGrid(); renderCartBar();
+        if ($('drawer').classList.contains('show')) renderDrawer();
+      }).catch(function () {});
+    }, delay || 0);
   }
   function defaultSweet(p) {
     if (!p.sweetness.length) return '';
@@ -205,15 +253,15 @@
     clearTimeout(toastTimer); $('toast').className = 'toast';
     applyStatic(); renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyBtn();
     if ($('drawer').classList.contains('show')) renderDrawer();
-    if ($('ordersDrawer').classList.contains('show')) renderMyOrders();
+    if ($('ordersDrawer').classList.contains('show')) { renderMyOrders(); renderOverview(); }
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 แบนเนอร์ / ร้านปิด ▰▱▰▱▰▱▰▱▰▱
   function renderHero() {
     var s = S.settings, n = notice();
     if (s.budget > 0) {
-      $('heroTitle').textContent = t('budgetTitle', { b: money(s.budget) });
-      $('heroText').textContent = (n ? n + ' · ' : '') + t('budgetText');
+      $('heroTitle').textContent = S.budgetAvail ? t('budgetTitle', { b: money(s.budget) }) : t('budgetUsedTitle');
+      $('heroText').textContent = (n ? n + ' · ' : '') + (S.budgetAvail ? t('budgetText') : t('budgetUsedText'));
     } else {
       $('heroTitle').textContent = t('heroTitle');
       $('heroText').textContent = n || t('heroText');
@@ -232,7 +280,7 @@
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 การ์ดสินค้า ▰▱▰▱▰▱▰▱▰▱
   function badgeHtml(p) {
     var b = S.settings.budget;
-    if (!(b > 0)) return '';
+    if (!budgetOn()) return '';
     return p.price <= b ? '<span class="pill pill-ok badge"><i class="fa-solid fa-circle-check"></i> ' + esc(t('inBudget')) + '</span>'
                         : '<span class="pill pill-warn badge">' + esc(t('badge', { n: num(p.price - b) })) + '</span>';
   }
@@ -240,7 +288,7 @@
   function cardHtml(p) {
     var pk = pick(p), open = S.settings.shopOpen, desc = pdesc(p);
     var showDesc = desc && !(p.sweetness.length && /ความหวาน/.test(desc));
-    var extra = S.settings.budget > 0 && p.price > S.settings.budget;
+    var extra = budgetOn() && p.price > S.settings.budget;
     var h = '<article class="card" data-id="' + esc(p.id) + '">' +
       '<div class="card-img"><img loading="lazy" src="' + esc(p.image || PLACEHOLDER) + '" alt="' + esc(pname(p)) + '" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' + badgeHtml(p) + '</div>' +
       '<div class="card-body">' +
@@ -301,9 +349,11 @@
     S.cart.forEach(function (it) {
       var p = S.byId[it.id];
       if (!p) return;
-      var c = calc(p.price, it.qty);
-      lines.push({ it: it, p: p, c: c });
-      tt.qty += it.qty; tt.sub = r2(tt.sub + c.sub); tt.company = r2(tt.company + c.company); tt.extra = r2(tt.extra + c.extra);
+      lines.push({ it: it, p: p });
+    });
+    applyBudget(lines).forEach(function (l) {
+      var c = l.c;
+      tt.qty += l.it.qty; tt.sub = r2(tt.sub + c.sub); tt.company = r2(tt.company + c.company); tt.extra = r2(tt.extra + c.extra);
     });
     return { lines: lines, t: tt };
   }
@@ -338,7 +388,7 @@
     $('cartbar').classList.toggle('show', n > 0 && !$('drawer').classList.contains('show') && !$('ordersDrawer').classList.contains('show'));
     $('cbCount').textContent = n;
     $('cbTotal').textContent = money(v.t.sub);
-    $('cbExtra').textContent = S.settings.budget > 0
+    $('cbExtra').textContent = budgetOn()
       ? (v.t.extra > 0 ? t('extraToPay', { m: money(v.t.extra) }) : t('allInBudget'))
       : t('items', { n: n });
     var c = $('cartTopCount');
@@ -362,20 +412,23 @@
       return '<div class="line" data-key="' + esc(it.key) + '">' +
         '<img src="' + esc(p.image || PLACEHOLDER) + '" alt="" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' +
         '<div class="info"><div class="nm">' + esc(pname(p)) + '</div>' +
-        '<div class="meta">' + (it.sweet !== '' ? '<span class="pill pill-warn">' + esc(t('sweet', { s: it.sweet })) + '</span>' : '') +
+        '<div class="meta">' + (l.c.budget ? '<span class="pill pill-ok"><i class="fa-solid fa-building"></i> ' + esc(t('budgetCup')) + '</span>' : '') +
+        (it.sweet !== '' ? '<span class="pill pill-warn">' + esc(t('sweet', { s: it.sweet })) + '</span>' : '') +
         '<span class="pill">' + esc(unitName(p.unit) ? t('perUnit', { m: money(p.price), u: unitName(p.unit) }) : money(p.price)) + '</span></div>' +
         '<div class="row"><div class="stepper">' +
         '<button type="button" data-act="ldec" aria-label="' + esc(t('dec')) + '"><i class="fa-solid fa-' + (it.qty <= 1 ? 'trash-can' : 'minus') + '"></i></button>' +
         '<span>' + it.qty + '</span><button type="button" data-act="linc" aria-label="' + esc(t('inc')) + '"' + (it.qty >= MAX_QTY ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
-        '<div class="amt">' + esc(money(l.c.sub)) + (l.c.extra > 0 && b > 0 ? '<small>' + esc(t('diff', { n: num(l.c.extra) })) + '</small>' : '') + '</div>' +
+        '<div class="amt">' + esc(money(l.c.sub)) + (l.c.budget && l.c.extra > 0 ? '<small>' + esc(t('diff', { n: num(l.c.extra) })) + '</small>' : '') + '</div>' +
         '</div></div>' +
         '<button type="button" class="rm" data-act="lrm" aria-label="' + esc(t('remove')) + '"><i class="fa-solid fa-xmark"></i></button></div>';
     }).join('');
 
     var tt = v.t, html = '<div class="r"><span>' + esc(t('total', { n: tt.qty })) + '</span><span>' + esc(money(tt.sub)) + '</span></div>';
     if (b > 0) {
-      html += '<div class="r"><span>' + esc(t('companyPays', { b: money(b) })) + '</span><span>− ' + esc(money(tt.company)) + '</span></div>' +
-        '<div class="r big ' + (tt.extra > 0 ? 'warn' : 'ok') + '"><span>' + esc(tt.extra > 0 ? t('youPay') : t('noExtra')) + '</span><span>' + esc(money(tt.extra)) + '</span></div>';
+      html += (S.budgetAvail
+          ? '<div class="r"><span>' + esc(t('companyPays', { b: money(b) })) + '</span><span>− ' + esc(money(tt.company)) + '</span></div>'
+          : '<div class="r" style="color:#a0602a"><span><i class="fa-solid fa-circle-info"></i> ' + esc(t('budgetUsedRow')) + '</span><span>− 0</span></div>') +
+        '<div class="r big ' + (tt.extra > 0 ? 'warn' : 'ok') + '"><span>' + esc(tt.extra > 0 ? (S.budgetAvail ? t('youPay') : t('amountDue')) : t('noExtra')) + '</span><span>' + esc(money(tt.extra)) + '</span></div>';
     } else {
       html += '<div class="r big"><span>' + esc(t('amountDue')) + '</span><span>' + esc(money(tt.sub)) + '</span></div>';
     }
@@ -383,7 +436,7 @@
 
     btn.disabled = S.submitting || !S.settings.shopOpen;
     btn.querySelector('span').textContent = !S.settings.shopOpen ? t('closedShort')
-      : (b > 0 ? (tt.extra > 0 ? t('confirmExtra', { m: money(tt.extra) }) : t('confirm')) : t('confirmTotal', { m: money(tt.sub) }));
+      : (b > 0 && S.budgetAvail ? (tt.extra > 0 ? t('confirmExtra', { m: money(tt.extra) }) : t('confirm')) : t('confirmTotal', { m: money(tt.sub) }));
   }
 
   function openDrawer() {
@@ -424,7 +477,7 @@
     var name = $('fName').value.trim();
     if (!name) { $('fName').focus(); return toast(t('enterName'), true); }
     var payload = {
-      name: name, phone: $('fPhone').value.trim(), note: $('fNote').value.trim(), lang: S.lang,
+      name: name, phone: $('fPhone').value.trim(), note: $('fNote').value.trim(), lang: S.lang, device: S.device,
       items: v.lines.map(function (l) { return { id: l.it.id, sweet: l.it.sweet, qty: l.it.qty }; })
     };
     S.submitting = true; renderDrawer();
@@ -435,6 +488,7 @@
       saveJson(CUSTOMER_KEY, { name: payload.name, phone: payload.phone });
       S.my = [{ id: res.id, key: res.key, day: res.day, queue: res.queue }].concat(S.my.filter(function (x) { return x.id !== res.id; })).slice(0, 30);
       saveJson(MY_KEY, S.my);
+      if (res.budget > 0) { S.budgetAvail = false; renderHero(); renderGrid(); }
       $('fNote').value = '';
       S.submitting = false;
       closeDrawer(); renderCartBar(); renderMyBtn();
@@ -443,9 +497,9 @@
         return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0"><span>' + esc(nm) +
           (it.sweet !== '' ? ' <small style="color:#a0602a">' + esc(t('sweet', { s: it.sweet })) + '</small>' : '') + ' × ' + it.qty + '</span><span>' + esc(money(it.subtotal)) + '</span></div>';
       }).join('');
-      var pay = res.budget > 0
-        ? (res.extra > 0 ? box('#fbf0e2', '#8a4f1c', t('payExtra', { m: money(res.extra) })) : box('#e6f1eb', '#2f6b4f', t('inBudgetDone')))
-        : box('#fbf0e2', '#8a4f1c', t('payTotal', { m: money(res.total) }));
+      var pay = (res.budget > 0 && res.budgetUsedBefore ? '<div style="margin-top:8px;font-size:13px;color:#a0602a">' + esc(t('budgetUsedNote')) + '</div>' : '') + (res.budget > 0
+        ? (res.extra > 0 ? box('#fbf0e2', '#8a4f1c', res.company > 0 ? t('payExtra', { m: money(res.extra) }) : t('payTotal', { m: money(res.extra) })) : box('#e6f1eb', '#2f6b4f', t('inBudgetDone')))
+        : box('#fbf0e2', '#8a4f1c', t('payTotal', { m: money(res.total) })));
       return Swal.fire({
         icon: 'success', title: t('success'),
         html: '<div style="color:#8a7f76">' + esc(t('yourQueue')) + '</div><div class="q-big">#' + res.queue + '</div>' +
@@ -464,9 +518,9 @@
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ออเดอร์ของฉัน ▰▱▰▱▰▱▰▱▰▱
   function renderMyBtn() {
     var b = $('btnMyQueue'), n = S.my.filter(function (x) { return x.day === today(); }).length;
-    b.classList.toggle('show', S.my.length > 0);
-    b.querySelector('span').innerHTML = '<span class="t">' + esc(t('myOrders')) + '</span>' + (n ? '<span class="myq-n">' + n + '</span>' : '');
-    b.setAttribute('aria-label', t('myOrders'));
+    b.classList.toggle('show', S.my.length > 0 || S.settings.showOverview !== false);
+    b.querySelector('span').innerHTML = '<span class="t">' + esc(t('orders')) + '</span>' + (n ? '<span class="myq-n">' + n + '</span>' : '');
+    b.setAttribute('aria-label', t('orders'));
   }
 
   function statusPill(st) {
@@ -494,7 +548,7 @@
       }).join('');
       var payLine = o.extra > 0
         ? '<span>' + esc(t('diff', { n: money(o.extra) })) + ' <span class="pill ' + (o.pay === 'จ่ายแล้ว' ? 'pill-ok' : 'pill-warn') + '">' + esc(o.pay === 'จ่ายแล้ว' ? t('paid') : t('unpaid')) + '</span></span>'
-        : (S.settings.budget > 0 ? '<span class="pill pill-ok">' + esc(t('inBudget')) + '</span>' : '');
+        : (o.company > 0 ? '<span class="pill pill-ok">' + esc(t('inBudget')) + '</span>' : '');
       return '<article class="mo mo-' + k + '">' +
         '<div class="mo-h"><div class="mo-q">#' + o.queue + '<small>' + esc(dayLabel(o.day)) + ' ' + esc(o.time) + '</small></div>' +
         '<div class="mo-s">' + statusPill(o.status) + '<small>' + esc(sub) + '</small></div></div>' +
@@ -507,6 +561,51 @@
         '<button type="button" class="btn btn-ghost btn-sm" data-act="reorder" data-id="' + esc(o.id) + '"' + (S.settings.shopOpen ? '' : ' disabled') + '>' +
         '<i class="fa-solid fa-rotate-right"></i> ' + esc(t('reorder')) + '</button></div></article>';
     }).join('') + '<p class="mo-hint"><i class="fa-solid fa-mobile-screen"></i> ' + esc(t('myOrdersHint')) + '</p>';
+  }
+
+  function setTab(tab) {
+    S.tab = tab;
+    document.querySelectorAll('#ordersTabs [data-tab]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === tab); });
+    $('myOrdersList').classList.toggle('hidden', tab !== 'mine');
+    $('overviewList').classList.toggle('hidden', tab !== 'all');
+    if (tab === 'all') { if (S.overview == null) renderOverview(); loadOverview(); }
+    else { if (S.myOrders == null) renderMyOrders(); loadMyOrders(); }
+  }
+
+  function renderOverview() {
+    var box = $('overviewList'), o = S.overview;
+    if (o == null) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-spinner fa-spin"></i>' + esc(t('loading')) + '</div>'; return; }
+    if (!o.enabled) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-eye-slash"></i>' + esc(t('ovOff')) + '</div>'; return; }
+    var sm = o.summary;
+    if (!o.orders.length) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-mug-saucer"></i>' + esc(t('ovEmpty')) + '</div>'; return; }
+    var mine = {};
+    S.my.forEach(function (x) { mine[x.id] = true; });
+    var nm = function (it) { var p = S.byId[it.id]; return p ? pname(p) : it.name; };
+    var h = '<div class="ov-stats">' +
+      '<div><b>' + sm.orders + '</b><span>' + esc(t('ovOrders')) + '</span></div>' +
+      '<div><b>' + sm.qty + '</b><span>' + esc(t('ovCups')) + '</span></div>' +
+      '<div class="w"><b>' + sm.pending + '</b><span>' + esc(t('ovPending')) + '</span></div>' +
+      '<div class="o"><b>' + sm.done + '</b><span>' + esc(t('ovDone')) + '</span></div></div>';
+    h += '<h3 class="ov-h">' + esc(t('ovMenu')) + '</h3><ul class="ov-menu">' + sm.menu.map(function (m) {
+      return '<li><span>' + esc(nm(m)) + (m.sweet !== '' ? ' <span class="pill pill-warn">' + esc(t('sweet', { s: m.sweet })) + '</span>' : '') + '</span><b>× ' + m.qty + '</b></li>';
+    }).join('') + '</ul>';
+    h += '<h3 class="ov-h">' + esc(t('ovList')) + '</h3><div class="ov-list">' + o.orders.map(function (x) {
+      return '<div class="ov-row' + (mine[x.id] ? ' me' : '') + '"><div class="ov-q">#' + x.queue + '<small>' + esc(x.time) + '</small></div>' +
+        '<div class="ov-b"><b>' + esc(x.name) + '</b>' + (mine[x.id] ? ' <span class="pill pill-ok">' + esc(t('you')) + '</span>' : '') +
+        '<div class="ov-i">' + x.items.map(function (it) {
+          return esc(nm(it)) + (it.sweet !== '' ? ' <span class="sw">' + esc(it.sweet) + '%</span>' : '') + ' ×' + it.qty;
+        }).join(' · ') + '</div></div>' + statusPill(x.status) + '</div>';
+    }).join('') + '</div><p class="mo-hint"><i class="fa-solid fa-user-shield"></i> ' + esc(t('ovHint')) + '</p>';
+    box.innerHTML = h;
+  }
+
+  function loadOverview() {
+    if (S.ovLoading) return Promise.resolve();
+    S.ovLoading = true;
+    return run('getOverview').then(function (r) { S.overview = r; renderOverview(); })
+      .catch(function (e) {
+        $('overviewList').innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-triangle-exclamation"></i>' + esc(t('checkFailed')) + '<br><small>' + esc(errInfo(e).msg) + '</small></div>';
+      }).then(function () { S.ovLoading = false; });
   }
 
   function loadMyOrders() {
@@ -528,13 +627,18 @@
   var myTimer;
   function openMyOrders() {
     if ($('drawer').classList.contains('show')) closeDrawer();
-    S.myOrders = null; renderMyOrders();
+    S.myOrders = null; S.overview = null;
+    var ov = S.settings.showOverview !== false;
+    $('ordersTabs').classList.toggle('hidden', !ov);
     $('overlay').classList.add('show'); $('ordersDrawer').classList.add('show');
     document.body.style.overflow = 'hidden';
     $('cartbar').classList.remove('show');
-    loadMyOrders();
+    setTab(S.my.length || !ov ? 'mine' : 'all');
     clearInterval(myTimer);
-    myTimer = setInterval(function () { if (!S.myLoading && document.visibilityState === 'visible') loadMyOrders(); }, 20000);
+    myTimer = setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      if (S.tab === 'all') loadOverview(); else if (!S.myLoading) loadMyOrders();
+    }, 20000);
   }
   function closeMyOrders() {
     clearInterval(myTimer);
@@ -557,6 +661,7 @@
       return run('cancelMyOrder', { id: ref.id, key: ref.key }, S.lang).then(function () {
         Swal.close();
         toast(t('cancelDone', { q: o.queue }));
+        refreshBudget();
         return loadMyOrders();
       }).catch(function (e) {
         Swal.fire({ icon: 'error', title: t('cancelFailed'), text: errInfo(e).msg, confirmButtonText: t('close') });
@@ -604,7 +709,8 @@
       S.cart = S.cart.filter(function (it) { return S.byId[it.id] && it.qty > 0; });
       if (S.cart.length !== before) { saveCart(); toast(t('removedSoldOut'), true); }
       S.loading = false;
-      renderHero(); renderChips(); renderGrid(); renderCartBar();
+      renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyBtn();
+      refreshBudget();
       if ($('drawer').classList.contains('show')) renderDrawer();
     }).catch(function (e) {
       S.loading = false;
@@ -674,7 +780,9 @@
     $('btnSubmit').addEventListener('click', submitOrder);
     $('btnMyQueue').addEventListener('click', openMyOrders);
     $('btnOrdersClose').addEventListener('click', closeMyOrders);
-    $('btnOrdersRefresh').addEventListener('click', function () { if (!S.myLoading) loadMyOrders(); });
+    $('btnOrdersRefresh').addEventListener('click', function () { if (S.tab === 'all') loadOverview(); else if (!S.myLoading) loadMyOrders(); });
+    $('ordersTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) setTab(b.getAttribute('data-tab')); });
+    $('fName').addEventListener('input', function () { refreshBudget(600); });
     $('myOrdersList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
       if (!b) return;

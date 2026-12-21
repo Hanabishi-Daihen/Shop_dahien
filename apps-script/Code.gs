@@ -20,11 +20,12 @@ const SETTING_ROWS = [
   ['เบอร์โทรร้าน', ''],
   ['ข้อความประกาศ', ''],
   ['โลโก้ (URL รูป)', ''],
-  ['งบต่อแก้ว (บาท) 0 = ไม่มีงบ', '60'],
+  ['งบต่อคน (บาท/วัน, 1 แก้ว) 0 = ไม่มีงบ', '60'],
   ['รหัสเข้า Admin', 'Control123456'],
-  ['สถานะร้าน (เปิด/ปิด)', 'เปิด']
+  ['สถานะร้าน (เปิด/ปิด)', 'เปิด'],
+  ['แสดงภาพรวมออเดอร์ให้ลูกค้า (เปิด/ปิด)', 'เปิด']
 ];
-const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8 };
+const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8, overview: 9 };
 
 const DEFAULT_ADMIN_PASSWORD = 'Control123456';
 const LANGS = ['th', 'en', 'ja'];
@@ -34,9 +35,9 @@ const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่
 
 const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
   'รายการ', 'จำนวน', 'ยอดรวม', 'บริษัทจ่าย', 'ผู้สั่งจ่าย (ส่วนต่าง)', 'สถานะ', 'ชำระส่วนต่าง',
-  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา', 'คีย์ลูกค้า'];
+  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา', 'คีย์ลูกค้า', 'อุปกรณ์'];
 const C = { TS: 1, DAY: 2, QUEUE: 3, NAME: 4, PHONE: 5, NOTE: 6, TEXT: 7, QTY: 8, TOTAL: 9,
-  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16, KEY: 17 };
+  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16, KEY: 17, DEVICE: 18 };
 const MY_ORDERS_MAX = 30;
 
 const MAX_QTY_PER_LINE = 20;
@@ -90,7 +91,7 @@ function setup() {
     sh.setColumnWidth(C.TEXT, 320);
     sh.setColumnWidth(C.ITEMS, 120);
   } else {
-    [C.LANG, C.KEY].forEach(col => {
+    [C.LANG, C.KEY, C.DEVICE].forEach(col => {
       if (sh.getRange(1, col).getValue() === '') sh.getRange(1, col).setValue(ORDER_HEADERS[col - 1]).setFontWeight('bold');
     });
   }
@@ -130,6 +131,7 @@ function placeOrder(payload) {
   if (!name) fail('NAME');
   const phone = clean_(payload.phone, 20).replace(/[^\d+\- ]/g, '');
   const note = clean_(payload.note, 300);
+  const device = /^[0-9a-f]{16,32}$/.test(String(payload.device || '')) ? String(payload.device) : '';
 
   const req = Array.isArray(payload.items) ? payload.items : [];
   if (!req.length) fail('EMPTY');
@@ -161,13 +163,8 @@ function placeOrder(payload) {
     const m = merged[k];
     qtyById[m.p.id] = (qtyById[m.p.id] || 0) + m.qty;
     if (qtyById[m.p.id] > m.p.stock) fail('STOCK', pname_(m.p, lang), m.p.stock);
-    const c = calcLine_(m.p.price, m.qty, s.budget);
-    return { id: m.p.id, name: m.p.name, unit: m.p.unit, sweet: m.sweet, qty: m.qty, price: m.p.price,
-      subtotal: c.subtotal, company: c.company, extra: c.extra };
+    return { id: m.p.id, name: m.p.name, unit: m.p.unit, sweet: m.sweet, qty: m.qty, price: m.p.price };
   });
-
-  const totals = sumItems_(items);
-  const text = items.map(itemLine_).join('\n');
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -175,30 +172,24 @@ function placeOrder(payload) {
     const sh = orderSheet_();
     const now = new Date();
     const day = fmt_(now, 'yyyy-MM-dd');
+    // งบบริษัท: คนละ 1 แก้วต่อวัน — เช็คภายใน lock กันสั่งพร้อมกัน 2 ครั้งแล้วได้งบทั้งคู่
+    const used = s.budget > 0 ? budgetUsedToday_(sh, day, name, device) : false;
+    applyBudget_(items, s.budget, !used);
+    const totals = sumItems_(items);
+    const text = items.map(itemLine_).join('\n');
     const queue = nextQueue_(sh, day);
     const id = fmt_(now, 'yyMMdd') + '-' + ('00' + queue).slice(-3);
     const key = Utilities.getUuid().replace(/-/g, '').slice(0, 16);   // คีย์ลับ ใช้ดูออเดอร์ของตัวเอง
     sh.appendRow([now, day, queue, safe_(name), phone ? "'" + phone : '', safe_(note), text,
       totals.qty, totals.total, totals.company, totals.extra, STATUS.NEW,
-      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id, lang, key]);
+      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id, lang, key, device]);
     SpreadsheetApp.flush();
-    return { id: id, key: key, queue: queue, day: day, budget: s.budget, items: items,
+    touchOverview_();
+    return { id: id, key: key, queue: queue, day: day, budget: s.budget, budgetUsedBefore: used, items: items,
       qty: totals.qty, total: totals.total, company: totals.company, extra: totals.extra };
   } finally {
     lock.releaseLock();
   }
-}
-
-/** ลูกค้าเช็คสถานะออเดอร์ของตัวเองจากรหัสออเดอร์ */
-function getOrderStatus(id, lang) {
-  lang = LANGS.indexOf(lang) >= 0 ? lang : 'th';
-  id = String(id || '').trim();
-  if (!/^\d{6}-\d{3,}$/.test(id)) fail_(lang, 'BAD_ID');
-  const row = findOrderRow_(id);
-  if (!row) fail_(lang, 'NOT_FOUND');
-  const v = orderSheet_().getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
-  return { id: id, queue: v[C.QUEUE - 1], status: v[C.STATUS - 1], pay: v[C.PAY - 1],
-    extra: num_(v[C.EXTRA - 1]), queueAhead: countAhead_(v[C.DAY - 1], v[C.QUEUE - 1]) };
 }
 
 /**
@@ -269,20 +260,91 @@ function cancelMyOrder(ref, lang) {
     const mark = '(ลูกค้ายกเลิกเอง ' + fmt_(new Date(), 'HH:mm') + ')';
     sh.getRange(row, C.STATUS).setValue(STATUS.CANCEL);
     sh.getRange(row, C.NOTE).setValue(safe_(note ? note + ' ' + mark : mark));
+    touchOverview_();
     return { id: id, status: STATUS.CANCEL };
   } finally {
     lock.releaseLock();
   }
 }
 
+/** หน้าตะกร้าถามว่าวันนี้ชื่อนี้/เครื่องนี้ยังมีสิทธิ์งบบริษัทไหม (ใช้แสดงยอดล่วงหน้า — ตอนสั่งจริงเช็คซ้ำอีกครั้ง) */
+function getBudgetStatus(name, device) {
+  const s = readSettings_();
+  if (!(s.budget > 0)) return { budget: 0, available: false };
+  device = /^[0-9a-f]{16,32}$/.test(String(device || '')) ? String(device) : '';
+  name = clean_(name, 80);
+  if (!name && !device) return { budget: s.budget, available: true };
+  return { budget: s.budget, available: !budgetUsedToday_(orderSheet_(), fmt_(new Date(), 'yyyy-MM-dd'), name, device) };
+}
+
+/**
+ * ภาพรวมออเดอร์ของวันนี้ (ทุกคน) ให้ลูกค้าดู — แสดงเลขคิว ชื่อ เมนู ความหวาน สถานะ
+ * ไม่ส่งเบอร์โทร หมายเหตุ ยอดเงิน หรือคีย์ลับ · ปิดได้ที่ชีต setting แถว 9 / หน้าแอดมิน
+ */
+function getOverview() {
+  const s = readSettings_();
+  if (!s.showOverview) return { enabled: false };
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('overview');
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* อ่านใหม่ */ } }
+  const res = buildOverview_();
+  const json = JSON.stringify(res);
+  if (json.length < 90000) cache.put('overview', json, 15);   // ลูกค้าหลายคนเปิดพร้อมกัน → อ่านชีตไม่เกินทุก 15 วินาที
+  return res;
+}
+
+/** ล้างแคชภาพรวม เมื่อมีออเดอร์ใหม่/เปลี่ยนสถานะ/ลบ */
+function touchOverview_() {
+  try { CacheService.getScriptCache().remove('overview'); } catch (e) { /* ไม่เป็นไร */ }
+}
+
+function buildOverview_() {
+  const sh = orderSheet_();
+  const day = fmt_(new Date(), 'yyyy-MM-dd');
+  const last = sh.getLastRow();
+  const out = { enabled: true, day: day, orders: [], summary: { orders: 0, qty: 0, pending: 0, done: 0, cancelled: 0, menu: [] } };
+  if (last < 2) return out;
+  const start = Math.max(2, last - 1999);
+  const rows = sh.getRange(start, 1, last - start + 1, ORDER_HEADERS.length).getValues();
+  const menu = {};
+  rows.forEach(r => {
+    if (dayKey_(r[C.DAY - 1]) !== day) return;
+    const status = String(r[C.STATUS - 1]) || STATUS.NEW;
+    if (status === STATUS.CANCEL) { out.summary.cancelled++; return; }
+    let items = [];
+    try { items = JSON.parse(r[C.ITEMS - 1] || '[]'); } catch (e) { items = []; }
+    const ts = r[C.TS - 1];
+    out.orders.push({ id: String(r[C.ID - 1]), queue: num_(r[C.QUEUE - 1]), time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '',
+      name: String(r[C.NAME - 1]), status: status,
+      items: items.map(it => ({ id: it.id, name: it.name, sweet: it.sweet, qty: it.qty })) });
+    out.summary.orders++;
+    if (status === STATUS.NEW) out.summary.pending++; else out.summary.done++;
+    items.forEach(it => {
+      const k = it.id + '|' + it.sweet;
+      if (!menu[k]) menu[k] = { id: it.id, name: it.name, sweet: it.sweet, qty: 0 };
+      menu[k].qty += it.qty; out.summary.qty += it.qty;
+    });
+  });
+  out.orders.sort((a, b) => a.queue - b.queue);
+  out.summary.menu = Object.keys(menu).map(k => menu[k]).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'th'));
+  return out;
+}
+
 /*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฝั่งผู้ดูแล  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
 
+const LOGIN_MAX_FAILS = 5, LOGIN_LOCK_SEC = 10 * 60;
+
 function adminLogin(pin) {
+  const cache = CacheService.getScriptCache();
+  const fails = num_(cache.get('adm_fails'));
+  if (fails >= LOGIN_MAX_FAILS) throw new Error('ใส่รหัสผิดหลายครั้ง ระบบล็อกการเข้าสู่ระบบ 10 นาที');
   const s = readSettings_();
   if (String(pin || '').trim() !== s.adminPin) {
+    cache.put('adm_fails', String(fails + 1), LOGIN_LOCK_SEC);
     Utilities.sleep(1500);
-    throw new Error('รหัสเข้า Admin ไม่ถูกต้อง');
+    throw new Error('รหัสเข้า Admin ไม่ถูกต้อง' + (fails + 1 >= LOGIN_MAX_FAILS ? ' — ล็อก 10 นาที' : ' (เหลือ ' + (LOGIN_MAX_FAILS - fails - 1) + ' ครั้ง)'));
   }
+  cache.remove('adm_fails');
   const token = Utilities.getUuid();
   CacheService.getScriptCache().put('adm_' + token, '1', ADMIN_SESSION_SEC);
   return { token: token, settings: publicSettings_() };
@@ -314,8 +376,15 @@ function adminUpdateOrder(token, id, field, value) {
     const row = findOrderRow_(id);
     if (!row) throw new Error('ไม่พบออเดอร์ ' + id);
     const sh = orderSheet_();
-    if (field === 'pay' && num_(sh.getRange(row, C.EXTRA).getValue()) <= 0) throw new Error('ออเดอร์นี้ไม่มีส่วนต่าง');
+    const v = sh.getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
+    if (field === 'pay' && num_(v[C.EXTRA - 1]) <= 0) throw new Error('ออเดอร์นี้ไม่มีส่วนต่าง');
+    // เอาออเดอร์ที่ยกเลิกกลับมา: ถ้าคนนี้ใช้งบของวันนั้นไปแล้วในออเดอร์อื่น จะได้งบซ้ำ → ไม่อนุญาต
+    if (field === 'status' && v[C.STATUS - 1] === STATUS.CANCEL && value !== STATUS.CANCEL && num_(v[C.COMPANY - 1]) > 0 &&
+        budgetUsedToday_(sh, dayKey_(v[C.DAY - 1]), v[C.NAME - 1], String(v[C.DEVICE - 1] || ''))) {
+      throw new Error('คนนี้ใช้งบของวันนั้นไปแล้วในออเดอร์อื่น เอาออเดอร์นี้กลับมาจะได้งบซ้ำ — ให้ลูกค้าสั่งใหม่แทน');
+    }
     sh.getRange(row, field === 'status' ? C.STATUS : C.PAY).setValue(value);
+    touchOverview_();
     return { id: id, field: field, value: value };
   } finally {
     lock.releaseLock();
@@ -331,6 +400,10 @@ function adminSaveSettings(token, data) {
   st.getRange(S_ROW.budget, 2).setValue(budget);
   st.getRange(S_ROW.shopOpen, 2).setValue(data.shopOpen ? 'เปิด' : 'ปิด');
   st.getRange(S_ROW.notice, 2).setValue(safe_(clean_(data.notice, 200)));
+  if (typeof data.showOverview === 'boolean') {
+    if (st.getRange(S_ROW.overview, 1).getValue() === '') st.getRange(S_ROW.overview, 1).setValue(SETTING_ROWS[S_ROW.overview - 1][0]);
+    st.getRange(S_ROW.overview, 2).setValue(data.showOverview ? 'เปิด' : 'ปิด');
+  }
   return publicSettings_();
 }
 
@@ -363,6 +436,7 @@ function adminDeleteOrders(token, ids) {
       sh.deleteRows(rows[j], j - i + 1);   // rows[i..j] เป็นแถวติดกัน (เรียงจากมากไปน้อย) → เริ่มที่ rows[j]
       i = j + 1;
     }
+    touchOverview_();
     return { deleted: rows.length, skipped: ids.length - rows.length };
   } finally {
     lock.releaseLock();
@@ -429,7 +503,8 @@ function readSettings_() {
     logo: imageUrl_(v(S_ROW.logo)),
     budget: budget > 0 ? budget : 0,
     adminPin: v(S_ROW.adminPin) || DEFAULT_ADMIN_PASSWORD,
-    shopOpen: !(open === 'ปิด' || open === 'false' || open === '0' || open === 'close')
+    shopOpen: !(open === 'ปิด' || open === 'false' || open === '0' || open === 'close'),
+    showOverview: !/^(ปิด|false|0|close)$/i.test(v(S_ROW.overview))
   };
 }
 
@@ -669,11 +744,38 @@ function imageUrl_(url) {
   return m ? 'https://lh3.googleusercontent.com/d/' + m[1] : url;
 }
 
-/** งบต่อแก้ว: บริษัทจ่ายไม่เกิน budget ต่อหน่วย ส่วนที่เกินผู้สั่งจ่ายเอง (budget = 0 → ผู้สั่งจ่ายเต็ม) */
-function calcLine_(price, qty, budget) {
-  const subtotal = r2_(price * qty);
-  const company = budget > 0 ? r2_(Math.min(price, budget) * qty) : 0;
-  return { subtotal: subtotal, company: company, extra: r2_(subtotal - company) };
+/**
+ * งบบริษัท: คนละ 1 แก้วต่อวัน ไม่เกิน budget บาท — ใช้กับแก้วที่ได้ประโยชน์มากที่สุดในออเดอร์
+ * แก้วอื่น ๆ (และออเดอร์ถัดไปของคนเดิมในวันเดียวกัน) จ่ายเต็มราคา · budget = 0 → ผู้สั่งจ่ายเต็มทุกแก้ว
+ * ต้องตรงกับ applyBudget() ใน js.html
+ */
+function applyBudget_(items, budget, available) {
+  let best = -1, cover = 0;
+  if (budget > 0 && available) {
+    items.forEach((it, i) => { const c = Math.min(it.price, budget); if (c > cover) { cover = c; best = i; } });
+  }
+  items.forEach((it, i) => {
+    it.subtotal = r2_(it.price * it.qty);
+    it.company = i === best ? r2_(cover) : 0;
+    it.extra = r2_(it.subtotal - it.company);
+  });
+  return items;
+}
+
+/** ชื่อสำหรับเทียบว่าเป็นคนเดียวกัน (ไม่สนตัวพิมพ์เล็ก/ใหญ่และช่องว่าง) */
+function normName_(name) {
+  return String(name || '').toLowerCase().replace(/[\s\u200b]+/g, '');
+}
+
+/** วันนี้คนนี้ (ชื่อเดียวกัน หรือเครื่องเดียวกัน) ใช้งบบริษัทไปแล้วหรือยัง — ไม่นับออเดอร์ที่ยกเลิก */
+function budgetUsedToday_(sh, day, name, device) {
+  const last = sh.getLastRow();
+  if (last < 2) return false;
+  const start = Math.max(2, last - 1999);
+  const rows = sh.getRange(start, 1, last - start + 1, ORDER_HEADERS.length).getValues();
+  const nn = normName_(name);
+  return rows.some(r => dayKey_(r[C.DAY - 1]) === day && r[C.STATUS - 1] !== STATUS.CANCEL && num_(r[C.COMPANY - 1]) > 0 &&
+    ((nn && normName_(r[C.NAME - 1]) === nn) || (device && String(r[C.DEVICE - 1]) === device)));
 }
 
 function sumItems_(items) {
@@ -720,16 +822,6 @@ function nextQueue_(sh, day) {
   return max + 1;
 }
 
-function countAhead_(day, queue) {
-  const sh = orderSheet_();
-  const last = sh.getLastRow();
-  if (last < 2) return 0;
-  const start = Math.max(2, last - 999);
-  const vals = sh.getRange(start, C.DAY, last - start + 1, C.STATUS - C.DAY + 1).getValues();
-  const d = dayKey_(day);
-  return vals.filter(r => dayKey_(r[0]) === d && num_(r[1]) < num_(queue) && r[C.STATUS - C.DAY] === STATUS.NEW).length;
-}
-
 function findOrderRow_(id) {
   const sh = orderSheet_();
   if (sh.getLastRow() < 2) return 0;
@@ -749,8 +841,14 @@ function checkRange_(from, to) {
 
 function readOrders_(from, to) {
   const sh = orderSheet_();
-  if (sh.getLastRow() < 2) return [];
-  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, ORDER_HEADERS.length).getValues();
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  // อ่านเฉพาะคอลัมน์วันที่ก่อน แล้วค่อยอ่านทุกคอลัมน์เฉพาะช่วงแถวที่ต้องใช้ (ชีตโตขึ้นเรื่อย ๆ จะได้ไม่ช้า)
+  const days = sh.getRange(2, C.DAY, last - 1, 1).getValues();
+  let first = -1, end = -1;
+  days.forEach((d, i) => { const k = dayKey_(d[0]); if (k >= from && k <= to) { if (first < 0) first = i; end = i; } });
+  if (first < 0) return [];
+  const rows = sh.getRange(first + 2, 1, end - first + 1, ORDER_HEADERS.length).getValues();
   const out = [];
   rows.forEach(r => {
     const day = dayKey_(r[C.DAY - 1]);
@@ -792,7 +890,7 @@ function summarize_(orders) {
       if (!menu[k]) menu[k] = { name: it.name, sweet: it.sweet, qty: 0, total: 0 };
       menu[k].qty += it.qty; menu[k].total = r2_(menu[k].total + it.subtotal);
     });
-    const pk = o.name.trim().toLowerCase();
+    const pk = normName_(o.name);
     if (!people[pk]) people[pk] = { name: o.name, orders: 0, qty: 0, total: 0, extra: 0, unpaid: 0 };
     const p = people[pk];
     p.orders++; p.qty += o.qty; p.total = r2_(p.total + o.total); p.extra = r2_(p.extra + o.extra);
@@ -869,7 +967,7 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
     '</style></head><body>' +
     '<table class="head"><tr><td><h1>' + esc_(s.shopName) + ' · สรุปออเดอร์</h1>' +
     '<div>ประจำวันที่ <b>' + esc_(period) + '</b>' +
-    (hasBudget ? ' · งบบริษัท <b>' + money_(s.budget) + ' บาท/แก้ว</b>' : '') + '</div></td>' +
+    (hasBudget ? ' · งบบริษัท <b>' + money_(s.budget) + ' บาท/คน/วัน</b> (1 แก้ว)' : '') + '</div></td>' +
     '<td class="r muted">พิมพ์เมื่อ ' + esc_(fmt_(new Date(), 'dd/MM/yyyy HH:mm')) + '</td></tr></table>' +
     '<table class="stats"><tr>' +
     stat('ออเดอร์', sum.orders + (sum.cancelled ? ' <span class="muted" style="font-size:11px">(ยกเลิก ' + sum.cancelled + ')</span>' : '')) +

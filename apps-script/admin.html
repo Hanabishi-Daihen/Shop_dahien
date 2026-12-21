@@ -199,7 +199,9 @@
           <form class="settings" id="setForm" onsubmit="return false">
             <label class="switch"><span><b>เปิดรับออเดอร์</b><br><small style="color:var(--muted)">ปิดเมื่อหมดเวลาสั่ง ลูกค้าจะดูเมนูได้แต่สั่งไม่ได้</small></span>
               <input type="checkbox" id="sOpen"></label>
-            <label class="field"><span>งบบริษัทต่อแก้ว (บาท) <small>— ใส่ 0 ถ้าไม่มีงบ (ลูกค้าจ่ายเต็ม)</small></span>
+            <label class="switch"><span><b>ให้ลูกค้าดูภาพรวมออเดอร์วันนี้</b><br><small style="color:var(--muted)">แสดงเลขคิว ชื่อ เมนู ความหวาน และสถานะของทุกคน (ไม่แสดงเบอร์ หมายเหตุ หรือยอดเงิน)</small></span>
+              <input type="checkbox" id="sOverview"></label>
+            <label class="field"><span>งบบริษัทต่อคน (บาท) <small>— คนละ 1 แก้วต่อวัน · ใส่ 0 ถ้าไม่มีงบ (ลูกค้าจ่ายเต็ม)</small></span>
               <input class="input" id="sBudget" type="number" min="0" step="1" inputmode="numeric"></label>
             <div class="preview" id="sPreview"></div>
             <label class="field"><span>ข้อความประกาศหน้าร้าน</span>
@@ -413,19 +415,20 @@
     function renderSettings() {
       if (settingsDirty) return;
       $('sOpen').checked = !!CFG.shopOpen;
+      $('sOverview').checked = CFG.showOverview !== false;
       $('sBudget').value = CFG.budget || 0;
       $('sNotice').value = CFG.notice || '';
       preview();
     }
     function preview() {
       var b = Number($('sBudget').value) || 0;
-      $('sPreview').textContent = b > 0 ? 'ตัวอย่าง: เมนู 65 บาท → บริษัทจ่าย ' + Math.min(65, b) + ' · ผู้สั่งจ่ายส่วนต่าง ' + Math.max(0, 65 - b) + ' บาท'
+      $('sPreview').textContent = b > 0 ? 'ตัวอย่าง: แก้วแรกของวัน 65 บาท → บริษัทจ่าย ' + Math.min(65, b) + ' · ผู้สั่งจ่าย ' + Math.max(0, 65 - b) + ' บาท | แก้วที่ 2 ขึ้นไป (คนเดิม วันเดียวกัน) จ่ายเต็มราคา'
         : 'ไม่มีงบบริษัท — ผู้สั่งจ่ายเต็มราคา';
     }
-    ['sOpen', 'sBudget', 'sNotice'].forEach(function (id) { $(id).addEventListener('input', function () { settingsDirty = true; preview(); }); });
+    ['sOpen', 'sOverview', 'sBudget', 'sNotice'].forEach(function (id) { $(id).addEventListener('input', function () { settingsDirty = true; preview(); }); });
     $('setForm').addEventListener('submit', function () {
       var b = $('btnSave'); b.disabled = true;
-      run('adminSaveSettings', A.token, { budget: Number($('sBudget').value) || 0, shopOpen: $('sOpen').checked, notice: $('sNotice').value })
+      run('adminSaveSettings', A.token, { budget: Number($('sBudget').value) || 0, shopOpen: $('sOpen').checked, showOverview: $('sOverview').checked, notice: $('sNotice').value })
         .then(function (s) { CFG = s; settingsDirty = false; toast('บันทึกการตั้งค่าแล้ว'); load(true); })
         .catch(function (e) { toast(errMsg(e), true); })
         .then(function () { b.disabled = false; });

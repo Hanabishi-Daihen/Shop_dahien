@@ -463,7 +463,7 @@
         return confirmDelete([id], 'ลบออเดอร์คิว #' + (o ? o.queue : '') + ' (' + (o ? o.name : '') + ')?');
       }
       if (field === 'status' && value === 'ยกเลิก') {
-        Swal.fire({ icon: 'warning', title: 'ยกเลิกออเดอร์คิว #' + (o ? o.queue : '') + '?', text: o ? o.name : '', showCancelButton: true, confirmButtonText: 'ยกเลิกออเดอร์', cancelButtonText: 'ไม่ใช่', confirmButtonColor: '#d64545' })
+        Swal.fire({ icon: 'warning', title: 'ยกเลิกออเดอร์คิว #' + (o ? o.queue : '') + '?', text: o ? o.name : '', showCancelButton: true, confirmButtonText: 'ยกเลิกออเดอร์', cancelButtonText: 'ไม่ใช่', customClass: { confirmButton: 'swal-danger' } })
           .then(function (r) { if (r.isConfirmed) go(); });
       } else go();
     });
@@ -473,7 +473,7 @@
       return Swal.fire({
         icon: 'warning', title: title,
         html: 'ออเดอร์จะถูก<b>ลบออกจากชีตถาวร</b> และจะไม่นับในรายงาน<br><small style="color:#8a7f76">(ถ้าลบผิด กู้คืนได้จากประวัติเวอร์ชันของ Google Sheets)</small>',
-        showCancelButton: true, confirmButtonText: '<i class="fa-solid fa-trash-can"></i> ลบถาวร', cancelButtonText: 'ไม่ลบ', confirmButtonColor: '#d64545', focusCancel: true
+        showCancelButton: true, confirmButtonText: '<i class="fa-solid fa-trash-can"></i> ลบถาวร', cancelButtonText: 'ไม่ลบ', customClass: { confirmButton: 'swal-danger' }, focusCancel: true
       }).then(function (r) {
         if (!r.isConfirmed) return;
         ids.forEach(function (id) { A.busy[id] = true; });

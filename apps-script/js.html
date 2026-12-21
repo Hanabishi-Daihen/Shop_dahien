@@ -29,7 +29,9 @@
       money: '{n} บาท', moneyHtml: '{n} <small>บาท</small>', badge: '+{n} บาท',
       myOrders: 'ออเดอร์ของฉัน', myOrdersHint: 'ออเดอร์ที่สั่งจากเครื่องนี้', myOrdersEmpty: 'ยังไม่มีออเดอร์ที่สั่งจากเครื่องนี้',
       refresh: 'รีเฟรช', reorder: 'สั่งอีกครั้ง', reordered: 'เพิ่มรายการเดิมลงตะกร้าแล้ว', reorderSome: 'บางเมนูหมดแล้ว เพิ่มเฉพาะที่ยังมี',
-      reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…'
+      reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…',
+      cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
+      cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ'
     },
     en: {
       cart: 'Cart', close: 'Close', clear: 'Clear search', search: 'Search menu', searchPh: 'Search e.g. latte, green tea',
@@ -56,7 +58,9 @@
       money: '฿{n}', moneyHtml: '<small>฿</small>{n}', badge: '+฿{n}',
       myOrders: 'My orders', myOrdersHint: 'Orders placed from this device', myOrdersEmpty: 'No orders from this device yet',
       refresh: 'Refresh', reorder: 'Order again', reordered: 'Added the same items to your cart', reorderSome: 'Some items are sold out — added the rest',
-      reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…'
+      reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…',
+      cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
+      cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel'
     },
     ja: {
       cart: 'カート', close: '閉じる', clear: '検索をクリア', search: 'メニュー検索', searchPh: 'メニューを検索（例：ラテ、緑茶）',
@@ -83,7 +87,9 @@
       money: '{n}バーツ', moneyHtml: '{n} <small>バーツ</small>', badge: '+{n}バーツ',
       myOrders: '注文履歴', myOrdersHint: 'この端末からのご注文', myOrdersEmpty: 'この端末からの注文はまだありません',
       refresh: '更新', reorder: 'もう一度注文', reordered: '同じ商品をカートに追加しました', reorderSome: '一部の商品は売り切れのため、残りを追加しました',
-      reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…'
+      reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…',
+      cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
+      cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした'
     }
   };
   var UNITS = {
@@ -495,8 +501,11 @@
         '<ul>' + items + '</ul>' +
         (o.note ? '<div class="mo-note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
         '<div class="mo-f"><span><b>' + esc(t('orderTotal', { m: money(o.total) })) + '</b></span>' + payLine + '</div>' +
-        '<button type="button" class="btn btn-ghost btn-sm btn-block" data-act="reorder" data-id="' + esc(o.id) + '"' + (S.settings.shopOpen ? '' : ' disabled') + '>' +
-        '<i class="fa-solid fa-rotate-right"></i> ' + esc(t('reorder')) + '</button></article>';
+        '<div class="mo-a">' +
+        (k === 'st_new' && o.pay !== 'จ่ายแล้ว'
+          ? '<button type="button" class="btn btn-danger btn-sm" data-act="cancel" data-id="' + esc(o.id) + '"><i class="fa-solid fa-ban"></i> ' + esc(t('cancelOrder')) + '</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="reorder" data-id="' + esc(o.id) + '"' + (S.settings.shopOpen ? '' : ' disabled') + '>' +
+        '<i class="fa-solid fa-rotate-right"></i> ' + esc(t('reorder')) + '</button></div></article>';
     }).join('') + '<p class="mo-hint"><i class="fa-solid fa-mobile-screen"></i> ' + esc(t('myOrdersHint')) + '</p>';
   }
 
@@ -532,6 +541,28 @@
     $('ordersDrawer').classList.remove('show');
     if (!$('drawer').classList.contains('show')) { $('overlay').classList.remove('show'); document.body.style.overflow = ''; }
     renderCartBar();
+  }
+
+  function cancelOrder(id) {
+    var o = (S.myOrders || []).filter(function (x) { return x.id === id; })[0];
+    var ref = S.my.filter(function (x) { return x.id === id; })[0];
+    if (!o || !ref) return;
+    Swal.fire({
+      icon: 'warning', title: t('cancelTitle', { q: o.queue }), text: t('cancelText'),
+      showCancelButton: true, confirmButtonText: t('cancelYes'), cancelButtonText: t('cancelNo'),
+      customClass: { confirmButton: 'swal-danger' }, focusCancel: true
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      Swal.fire({ title: t('loading'), allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+      return run('cancelMyOrder', { id: ref.id, key: ref.key }, S.lang).then(function () {
+        Swal.close();
+        toast(t('cancelDone', { q: o.queue }));
+        return loadMyOrders();
+      }).catch(function (e) {
+        Swal.fire({ icon: 'error', title: t('cancelFailed'), text: errInfo(e).msg, confirmButtonText: t('close') });
+        loadMyOrders();
+      });
+    });
   }
 
   function reorder(id) {
@@ -645,8 +676,10 @@
     $('btnOrdersClose').addEventListener('click', closeMyOrders);
     $('btnOrdersRefresh').addEventListener('click', function () { if (!S.myLoading) loadMyOrders(); });
     $('myOrdersList').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-act="reorder"]');
-      if (b) reorder(b.getAttribute('data-id'));
+      var b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.getAttribute('data-act') === 'reorder') reorder(b.getAttribute('data-id'));
+      else if (b.getAttribute('data-act') === 'cancel') cancelOrder(b.getAttribute('data-id'));
     });
 
     // รีเฟรชเมนู/สถานะร้านเมื่อผู้ใช้กลับมาที่แท็บ (เช่น สลับแอปบนมือถือ)

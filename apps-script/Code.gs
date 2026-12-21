@@ -248,6 +248,33 @@ function getMyOrders(refs) {
   return { orders: orders, missing: ids.filter(id => !found[id]) };
 }
 
+/**
+ * ลูกค้ายกเลิกออเดอร์ของตัวเอง — ต้องมีคีย์ลับตรงกัน และออเดอร์ยัง "รอทำ" และยังไม่ได้จ่ายส่วนต่าง
+ * ref = { id, key } · หมายเหตุของออเดอร์จะมีข้อความ "(ลูกค้ายกเลิกเอง HH:mm)" ต่อท้ายให้พนักงานเห็น
+ */
+function cancelMyOrder(ref, lang) {
+  lang = LANGS.indexOf(lang) >= 0 ? lang : 'th';
+  const id = String(ref && ref.id || '').trim(), key = String(ref && ref.key || '').trim();
+  if (!/^\d{6}-\d{3,}$/.test(id) || !/^[0-9a-f]{16}$/.test(key)) fail_(lang, 'BAD_ID');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const row = findOrderRow_(id);
+    const sh = orderSheet_();
+    const v = row ? sh.getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0] : null;
+    if (!v || String(v[C.KEY - 1]) !== key) fail_(lang, 'NOT_FOUND');
+    if (v[C.STATUS - 1] !== STATUS.NEW) fail_(lang, 'NOT_PENDING');
+    if (v[C.PAY - 1] === PAY.PAID) fail_(lang, 'PAID');
+    const note = String(v[C.NOTE - 1] || '');
+    const mark = '(ลูกค้ายกเลิกเอง ' + fmt_(new Date(), 'HH:mm') + ')';
+    sh.getRange(row, C.STATUS).setValue(STATUS.CANCEL);
+    sh.getRange(row, C.NOTE).setValue(safe_(note ? note + ' ' + mark : mark));
+    return { id: id, status: STATUS.CANCEL };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  ฝั่งผู้ดูแล  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
 
 function adminLogin(pin) {
@@ -470,7 +497,9 @@ const MSG = {
   SWEET:     { th: 'กรุณาเลือกระดับความหวานของ "{0}"', en: 'Please choose a sweetness level for "{0}".', ja: '「{0}」の甘さを選んでください。' },
   STOCK:     { th: '"{0}" เหลือเพียง {1}', en: 'Only {1} left of "{0}".', ja: '「{0}」は残り{1}点です。' },
   BAD_ID:    { th: 'รหัสออเดอร์ไม่ถูกต้อง', en: 'Invalid order number.', ja: '注文番号が正しくありません。' },
-  NOT_FOUND: { th: 'ไม่พบออเดอร์นี้', en: 'Order not found.', ja: '注文が見つかりません。' }
+  NOT_FOUND: { th: 'ไม่พบออเดอร์นี้', en: 'Order not found.', ja: '注文が見つかりません。' },
+  NOT_PENDING: { th: 'ออเดอร์นี้ทำเสร็จหรือถูกยกเลิกไปแล้ว จึงยกเลิกไม่ได้', en: 'This order is already completed or cancelled, so it can no longer be cancelled.', ja: 'この注文はすでに完成またはキャンセル済みのため、キャンセルできません。' },
+  PAID:      { th: 'ออเดอร์นี้จ่ายส่วนต่างแล้ว กรุณาติดต่อพนักงานเพื่อยกเลิก', en: 'You have already paid for this order. Please ask the staff to cancel it.', ja: 'この注文は支払い済みです。キャンセルはスタッフにお申し付けください。' }
 };
 
 /** โยน error ตามภาษาของลูกค้า รูปแบบ "CODE|ข้อความ" (หน้าเว็บตัด CODE ออกก่อนแสดง) */

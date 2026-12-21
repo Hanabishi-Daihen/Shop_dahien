@@ -207,6 +207,7 @@
             <div class="switch" style="margin-top:18px;display:block">
               <b><i class="fa-solid fa-language"></i> เมนูหลายภาษา (ไทย / English / 日本語)</b>
               <p style="margin:4px 0 10px;font-size:13px;color:var(--muted)">แปลชื่อเมนูและหมวดหมู่ที่ยังไม่มีคำแปลเป็นภาษาอังกฤษและญี่ปุ่นอัตโนมัติ (คำแปลที่แก้ไว้แล้วจะไม่ถูกเขียนทับ)</p>
+              <div id="trStatus" style="margin:0 0 10px;font-size:13px"></div>
               <button class="btn btn-soft btn-sm" id="btnTranslate" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> แปลเมนูอัตโนมัติ</button>
             </div>
             <p class="hint" style="margin-top:16px"><i class="fa-solid fa-circle-info"></i> ชื่อร้าน โลโก้ เบอร์โทร และ<b>รหัสเข้า Admin</b> แก้ไขได้ที่ชีต <b>setting</b> (แถว 7) · เมนู/ราคา/ความหวาน/คำแปล แก้ที่ชีต <b>รายการสินค้า</b> (คำแปลอยู่คอลัมน์ J-M)</p>
@@ -487,12 +488,33 @@
       this.innerHTML = '<i class="fa-solid fa-eye' + (show ? '-slash' : '') + '"></i>';
     });
 
+    function showTrStatus(st) {
+      var el = $('trStatus');
+      if (!st) { el.innerHTML = ''; return; }
+      el.innerHTML = (st.products || st.categories)
+        ? '<span class="pill pill-warn"><i class="fa-solid fa-triangle-exclamation"></i> ยังไม่มีคำแปล: เมนู ' + st.products + ' รายการ · หมวดหมู่ ' + st.categories + ' รายการ</span>'
+        : '<span class="pill pill-ok"><i class="fa-solid fa-circle-check"></i> ทุกเมนูและหมวดหมู่มีคำแปล EN / JA ครบแล้ว</span>';
+    }
+    function loadTrStatus() {
+      run('adminTranslationStatus', A.token).then(showTrStatus).catch(function () {});
+    }
+    $('tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('.tab');
+      if (b && b.getAttribute('data-tab') === 'settings') loadTrStatus();
+    });
+
     $('btnTranslate').addEventListener('click', function () {
       var b = this; b.disabled = true;
       Swal.fire({ title: 'กำลังแปลเมนู…', text: 'อาจใช้เวลาสักครู่ถ้ามีเมนูเยอะ', allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
-      run('adminTranslateMenu', A.token).then(function (n) {
-        Swal.fire({ icon: 'success', title: n ? 'เติมคำแปล ' + n + ' ช่องแล้ว' : 'ทุกเมนูมีคำแปลครบแล้ว',
-          text: 'ตรวจหรือแก้คำแปลได้ที่ชีต "รายการสินค้า" คอลัมน์ J-M และ "หมวดหมู่สินค้า" คอลัมน์ C-D', confirmButtonText: 'ตกลง' });
+      run('adminTranslateMenu', A.token).then(function (r) {
+        showTrStatus(r.status);
+        var html = 'เติมคำแปล <b>' + r.filled + '</b> ช่อง' +
+          (r.missing ? '<br>ยังว่างอีก <b>' + r.missing + '</b> ช่อง' : '<br>ครบทุกช่องแล้ว') +
+          (r.error ? '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#fdeaea;color:#a33;font-size:13px;text-align:left">' +
+            '<b>Google Translate แจ้งว่า:</b> ' + esc(r.error) + '<br>ถ้าเป็นเรื่องโควต้า ให้รอสักพัก (หรือพรุ่งนี้) แล้วกดแปลอีกครั้ง หรือพิมพ์คำแปลเองในชีต</div>' : '') +
+          '<div style="margin-top:10px;font-size:13px;color:#8a7f76">ตรวจ/แก้คำแปลได้ที่ชีต "รายการสินค้า" คอลัมน์ J-M และ "หมวดหมู่สินค้า" คอลัมน์ C-D</div>';
+        Swal.fire({ icon: r.error ? (r.filled ? 'warning' : 'error') : 'success',
+          title: r.error ? 'แปลได้บางส่วน' : (r.filled ? 'แปลเมนูเรียบร้อย' : 'ทุกเมนูมีคำแปลครบแล้ว'), html: html, confirmButtonText: 'ตกลง' });
       }).catch(function (e) { Swal.fire({ icon: 'error', title: 'แปลไม่สำเร็จ', text: errMsg(e) }); })
         .then(function () { b.disabled = false; });
     });

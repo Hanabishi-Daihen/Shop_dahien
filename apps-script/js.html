@@ -120,7 +120,12 @@
   function moneyHtml(n) { return t('moneyHtml', { n: num(n) }); }
   function pname(p) { return (S.lang !== 'th' && p.i18n && p.i18n[S.lang] && p.i18n[S.lang].name) || p.name; }
   function pdesc(p) { return (S.lang !== 'th' && p.i18n && p.i18n[S.lang] && p.i18n[S.lang].desc) || p.desc; }
-  function unitName(u) { return (S.lang !== 'th' && UNITS[u] && UNITS[u][S.lang]) || u || (S.lang === 'th' ? 'แก้ว' : UNITS['แก้ว'][S.lang]); }
+  /** หน่วยสินค้า — ถ้าในชีตใส่ข้อความอื่นไว้ในคอลัมน์หน่วย (ยาว/มีจุลภาค/%) หรือไม่รู้คำแปล จะไม่แสดงหน่วย */
+  function unitName(u) {
+    u = String(u || '').trim();
+    if (UNITS[u]) return S.lang === 'th' ? u : UNITS[u][S.lang];
+    return S.lang === 'th' && u && u.length <= 8 && !/[,%()]/.test(u) ? u : '';
+  }
   function catLabel(name) { var c = S.catMap[name]; return (S.lang !== 'th' && c && c[S.lang]) || name; }
   function notice() { var s = S.settings; return (S.lang !== 'th' && s.noticeI18n && s.noticeI18n[S.lang]) || s.notice; }
 
@@ -340,7 +345,7 @@
         '<img src="' + esc(p.image || PLACEHOLDER) + '" alt="" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' +
         '<div class="info"><div class="nm">' + esc(pname(p)) + '</div>' +
         '<div class="meta">' + (it.sweet !== '' ? '<span class="pill pill-warn">' + esc(t('sweet', { s: it.sweet })) + '</span>' : '') +
-        '<span class="pill">' + esc(t('perUnit', { m: money(p.price), u: unitName(p.unit) })) + '</span></div>' +
+        '<span class="pill">' + esc(unitName(p.unit) ? t('perUnit', { m: money(p.price), u: unitName(p.unit) }) : money(p.price)) + '</span></div>' +
         '<div class="row"><div class="stepper">' +
         '<button type="button" data-act="ldec" aria-label="' + esc(t('dec')) + '"><i class="fa-solid fa-' + (it.qty <= 1 ? 'trash-can' : 'minus') + '"></i></button>' +
         '<span>' + it.qty + '</span><button type="button" data-act="linc" aria-label="' + esc(t('inc')) + '"' + (it.qty >= MAX_QTY ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +

@@ -259,7 +259,15 @@ function adminSaveSettings(token, data) {
 /** แปลชื่อเมนู/หมวดหมู่ที่ยังว่างเป็น EN / JA (จากหน้าแอดมิน) */
 function adminTranslateMenu(token) {
   requireAdmin_(token);
-  return translateMenu_();
+  const r = translateMenu_();
+  r.status = countMissingTranslations_();
+  return r;
+}
+
+/** สถานะคำแปล: จำนวนเมนู/หมวดหมู่ที่ยังไม่มีคำแปล EN หรือ JA */
+function adminTranslationStatus(token) {
+  requireAdmin_(token);
+  return countMissingTranslations_();
 }
 
 /** รายงานเป็น HTML (ใช้สั่งพิมพ์ / บันทึกเป็น PDF จากเบราว์เซอร์) */
@@ -404,7 +412,7 @@ function translateCached_(text, to) {
   const hit = cache.get(key);
   if (hit != null) return hit;
   const v = translate_(text, to);
-  cache.put(key, v, 21600);
+  if (v) cache.put(key, v, 21600);   // ไม่แคชค่าว่าง (เช่น ตอนโควต้าหมด) จะได้ลองใหม่รอบหน้า
   return v;
 }
 
@@ -424,41 +432,120 @@ function ensureI18nHeaders_() {
   }
 }
 
-/** เติมคำแปล EN / JA ในช่องที่ยังว่าง (ช่องที่มีคำแปลอยู่แล้วจะไม่ถูกแก้) — คืนจำนวนช่องที่เติม */
+const TR_CHUNK_LINES = 40;      // แปลทีละหลายบรรทัดในการเรียกครั้งเดียว (ประหยัดโควต้า LanguageApp)
+const TR_CHUNK_CHARS = 4000;
+
+/** ข้อความที่ไม่ต้องแปล (คำอธิบายระดับความหวาน — หน้าเว็บมีปุ่มเลือกให้แล้ว) */
+function skipDesc_(desc) { return /ความหวาน/.test(String(desc)); }
+
+/**
+ * แปลข้อความหลายรายการเป็นภาษา `to` — เก็บผลลงใน out[text]
+ * รวมหลายบรรทัดเป็นคำขอเดียว ถ้าจำนวนบรรทัดที่ได้กลับมาไม่ตรงจะแปลทีละรายการแทน
+ * ถ้า LanguageApp error (เช่น โควต้าหมด) จะ throw ออกไป แต่ผลที่แปลได้แล้วยังอยู่ใน out
+ */
+function translateBatch_(texts, to, out) {
+  const cache = CacheService.getScriptCache();
+  const todo = [];
+  texts.forEach(t => {
+    const hit = cache.get('tr_' + to + '_' + t.slice(0, 200));
+    if (hit) out[t] = hit; else todo.push(t);
+  });
+  const save = (t, v) => {
+    v = String(v || '').trim();
+    if (!v) return;
+    out[t] = v;
+    cache.put('tr_' + to + '_' + t.slice(0, 200), v, 21600);
+  };
+  let chunk = [], len = 0;
+  const flush = () => {
+    if (!chunk.length) return;
+    const res = String(LanguageApp.translate(chunk.join('\n'), 'th', to)).split('\n');
+    if (res.length === chunk.length) chunk.forEach((t, i) => save(t, res[i]));
+    else chunk.forEach(t => save(t, LanguageApp.translate(t, 'th', to)));
+    chunk = []; len = 0;
+  };
+  todo.forEach(t => {
+    if (chunk.length >= TR_CHUNK_LINES || len + t.length > TR_CHUNK_CHARS) flush();
+    chunk.push(t); len += t.length + 1;
+  });
+  flush();
+}
+
+/**
+ * เติมคำแปล EN / JA ในช่องที่ยังว่าง (ช่องที่มีคำแปลอยู่แล้วจะไม่ถูกแก้)
+ * คืน { filled: จำนวนช่องที่เติม, missing: ช่องที่ยังว่าง, error: ข้อความ error ถ้ามี }
+ */
 function translateMenu_() {
   ensureI18nHeaders_();
-  let filled = 0;
-  const fill = (cur, text, to) => {
-    if (String(cur || '').trim() || !String(text || '').trim()) return cur;
-    const v = translate_(text, to);
-    if (v) filled++;
-    return v;
-  };
   const ps = ss_().getSheetByName(SH.PRODUCT);
-  if (ps && ps.getLastRow() >= 2) {
-    const rows = readRows_(ps, 13);
-    const out = rows.map(r => {
-      const desc = /ความหวาน/.test(String(r[6])) ? '' : r[6];   // คำอธิบายเรื่องความหวานไม่ต้องแปล (หน้าเว็บมีปุ่มเลือกแล้ว)
-      return [fill(r[9], r[1], 'en'), fill(r[10], r[1], 'ja'), fill(r[11], desc, 'en'), fill(r[12], desc, 'ja')];
-    });
-    ps.getRange(2, 10, out.length, 4).setValues(out);
-  }
   const cs = ss_().getSheetByName(SH.CATEGORY);
-  if (cs && cs.getLastRow() >= 2) {
-    const rows = readRows_(cs, 4);
-    const out = rows.map(r => (String(r[1]).trim() === 'แสดงสินค้าทั้งหมด') ? [r[2], r[3]]
-      : [fill(r[2], r[1], 'en'), fill(r[3], r[1], 'ja')]);
-    cs.getRange(2, 3, out.length, 2).setValues(out);
+  const prows = ps && ps.getLastRow() >= 2 ? readRows_(ps, 13) : [];
+  const crows = cs && cs.getLastRow() >= 2 ? readRows_(cs, 4) : [];
+
+  // [แถว, คอลัมน์ต้นฉบับ, คอลัมน์ปลายทาง, ภาษา] ของทุกช่องที่ต้องการคำแปล
+  const pJobs = [[1, 9, 'en'], [1, 10, 'ja'], [6, 11, 'en'], [6, 12, 'ja']];
+  const cJobs = [[1, 2, 'en'], [1, 3, 'ja']];
+  const src = (rows, r, from) => {
+    const v = String(rows[r][from] || '').trim();
+    if (!v || v === 'แสดงสินค้าทั้งหมด') return '';
+    return from === 6 && skipDesc_(v) ? '' : v;
+  };
+  const need = { en: [], ja: [] };
+  const want = (rows, jobs) => rows.forEach((row, r) => jobs.forEach(j => {
+    const t = src(rows, r, j[0]);
+    if (t && !String(row[j[1]] || '').trim() && need[j[2]].indexOf(t) < 0) need[j[2]].push(t);
+  }));
+  want(crows, cJobs);   // หมวดหมู่ก่อน (น้อยแต่เห็นชัด)
+  want(prows, pJobs);
+
+  const tr = { en: {}, ja: {} };
+  let error = '';
+  try {
+    translateBatch_(need.en, 'en', tr.en);
+    translateBatch_(need.ja, 'ja', tr.ja);
+  } catch (e) {
+    error = String((e && e.message) || e);
   }
-  return filled;
+
+  let filled = 0, missing = 0;
+  const apply = (rows, jobs) => rows.map((row, r) => jobs.map(j => {
+    const cur = String(row[j[1]] || '').trim(), t = src(rows, r, j[0]);
+    if (cur || !t) return row[j[1]];
+    if (tr[j[2]][t]) { filled++; return tr[j[2]][t]; }
+    missing++;
+    return '';
+  }));
+  if (crows.length) cs.getRange(2, 3, crows.length, 2).setValues(apply(crows, cJobs));
+  if (prows.length) ps.getRange(2, 10, prows.length, 4).setValues(apply(prows, pJobs));
+  return { filled: filled, missing: missing, error: error };
+}
+
+/** นับช่องคำแปลที่ยังว่าง (แสดงในหน้าแอดมิน) */
+function countMissingTranslations_() {
+  const ps = ss_().getSheetByName(SH.PRODUCT), cs = ss_().getSheetByName(SH.CATEGORY);
+  let names = 0, cats = 0;
+  if (ps && ps.getLastRow() >= 2) readRows_(ps, 13).forEach(r => {
+    if (String(r[1]).trim() && (!String(r[9]).trim() || !String(r[10]).trim())) names++;
+  });
+  if (cs && cs.getLastRow() >= 2) readRows_(cs, 4).forEach(r => {
+    const n = String(r[1]).trim();
+    if (n && n !== 'แสดงสินค้าทั้งหมด' && (!String(r[2]).trim() || !String(r[3]).trim())) cats++;
+  });
+  return { products: names, categories: cats };
+}
+
+function translateResultText_(r) {
+  return 'เติมคำแปล ' + r.filled + ' ช่อง' +
+    (r.missing ? '\nยังว่างอีก ' + r.missing + ' ช่อง' : '\nครบทุกช่องแล้ว ✅') +
+    (r.error ? '\n\n⚠️ Google Translate แจ้งว่า: ' + r.error + '\n(ถ้าเป็นเรื่องโควต้า ให้รออีกสักพัก/พรุ่งนี้แล้วกดแปลอีกครั้ง หรือพิมพ์คำแปลเองในชีต)' : '');
 }
 
 /** เรียกจากเมนู "🛠 ร้านค้า" ในชีต */
 function translateMenu() {
-  const n = translateMenu_();
-  const msg = 'แปลเรียบร้อย ✅ เติมคำแปล ' + n + ' ช่อง\n\nตรวจ/แก้คำแปลได้ที่คอลัมน์ J-M ของชีต "รายการสินค้า" และคอลัมน์ C-D ของชีต "หมวดหมู่สินค้า"';
+  const r = translateMenu_();
+  const msg = translateResultText_(r) + '\n\nตรวจ/แก้คำแปลได้ที่คอลัมน์ J-M ของชีต "รายการสินค้า" และคอลัมน์ C-D ของชีต "หมวดหมู่สินค้า"';
   try { SpreadsheetApp.getUi().alert(msg); } catch (err) { console.log(msg); }
-  return n;
+  return r;
 }
 
 /** แปลงลิงก์รูปจาก Google Drive ให้แสดงบนเว็บได้ */

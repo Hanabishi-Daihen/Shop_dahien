@@ -12,6 +12,17 @@
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .brand img { height: 36px; width: auto; border-radius: 8px; }
     .brand h1 { font-size: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lang { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex: none; }
+    .lang button { border: 0; background: none; border-radius: 999px; padding: 4px 9px; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+    .lang button.on { background: var(--ink); color: #fff; }
+    .lang .ls { display: none; }
+    @media (max-width: 420px) {
+      .topbar .wrap { gap: 8px; }
+      .brand h1 { font-size: 16px; }
+      .lang button { padding: 4px 7px; }
+      .lang .ll { display: none; } .lang .ls { display: inline; }
+      .myq { padding: 6px 10px; } .myq .t { display: none; }
+    }
     .myq { display: none; }
     .myq.show { display: inline-flex; }
     .cart-top { position: relative; }
@@ -155,8 +166,11 @@
         <? if (cfg.logo) { ?><img src="<?= cfg.logo ?>" alt=""><? } ?>
         <h1><?= cfg.shopName ?></h1>
       </div>
+      <div class="lang" id="langSwitch" role="group" aria-label="Language">
+        <button type="button" data-lang="th" lang="th" title="ภาษาไทย"><span class="ll">ไทย</span><span class="ls">TH</span></button><button type="button" data-lang="en" lang="en" title="English">EN</button><button type="button" data-lang="ja" lang="ja" title="日本語"><span class="ll">日本語</span><span class="ls">JP</span></button>
+      </div>
       <button class="btn btn-soft btn-sm myq" id="btnMyQueue" type="button"><i class="fa-solid fa-receipt"></i> <span></span></button>
-      <button class="icon-btn cart-top" id="btnCartTop" type="button" aria-label="ตะกร้าสินค้า">
+      <button class="icon-btn cart-top" id="btnCartTop" type="button" data-i18n-aria="cart" aria-label="ตะกร้าสินค้า">
         <i class="fa-solid fa-bag-shopping"></i><span class="count" id="cartTopCount">0</span>
       </button>
     </div>
@@ -172,16 +186,16 @@
           <p id="heroText"><?= cfg.notice || 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย' ?></p>
         </div>
       </div>
-      <div class="closed-card" id="closedCard"><i class="fa-solid fa-store-slash"></i> ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้</div>
+      <div class="closed-card" id="closedCard"><i class="fa-solid fa-store-slash"></i> <span data-i18n="closedBanner">ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้</span></div>
     </section>
 
     <!-- ═════════ ค้นหา + หมวดหมู่ ═════════ -->
     <section class="filters">
       <div class="search">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <label class="sr-only" for="q">ค้นหาเมนู</label>
-        <input class="input" id="q" type="search" placeholder="ค้นหาเมนู เช่น ลาเต้, ชาเขียว" autocomplete="off">
-        <button class="clear" id="qClear" type="button" aria-label="ล้างคำค้น"><i class="fa-solid fa-xmark"></i></button>
+        <label class="sr-only" for="q" data-i18n="search">ค้นหาเมนู</label>
+        <input class="input" id="q" type="search" data-i18n-ph="searchPh" placeholder="ค้นหาเมนู เช่น ลาเต้, ชาเขียว" autocomplete="off">
+        <button class="clear" id="qClear" type="button" data-i18n-aria="clear" aria-label="ล้างคำค้น"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <nav class="chips" id="chips" aria-label="หมวดหมู่"></nav>
     </section>
@@ -192,7 +206,7 @@
 
   <footer class="site">
     © <?= cfg.shopName ?><? if (cfg.phone) { ?> · <i class="fa-solid fa-phone"></i> <?= cfg.phone ?><? } ?>
-    · <a href="<?= appUrl ?>?page=admin">ผู้ดูแล</a>
+    · <a href="<?= appUrl ?>?page=admin" data-i18n="admin">ผู้ดูแล</a>
   </footer>
 
   <!-- ═════════ แถบตะกร้าด้านล่าง ═════════ -->
@@ -200,7 +214,7 @@
     <button type="button" id="btnCartBar">
       <span class="n" id="cbCount">0</span>
       <span class="mid"><b id="cbTotal">0 บาท</b><small id="cbExtra"></small></span>
-      <span class="go">ดูตะกร้า <i class="fa-solid fa-chevron-right"></i></span>
+      <span class="go"><span data-i18n="viewCart">ดูตะกร้า</span> <i class="fa-solid fa-chevron-right"></i></span>
     </button>
   </div>
 
@@ -208,20 +222,20 @@
   <div class="overlay" id="overlay"></div>
   <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
     <div class="drawer-head">
-      <h2 id="drawerTitle"><i class="fa-solid fa-bag-shopping"></i> ตะกร้าของฉัน</h2>
-      <button class="icon-btn" id="btnClose" type="button" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>
+      <h2 id="drawerTitle"><i class="fa-solid fa-bag-shopping"></i> <span data-i18n="myCart">ตะกร้าของฉัน</span></h2>
+      <button class="icon-btn" id="btnClose" type="button" data-i18n-aria="close" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="drawer-body">
       <div id="cartLines"></div>
       <div class="sumbox" id="sumbox"></div>
       <form id="orderForm" autocomplete="on" onsubmit="return false">
-        <div class="form-title"><i class="fa-solid fa-user"></i> ข้อมูลผู้สั่ง</div>
-        <label class="field"><span>ชื่อผู้สั่ง *</span>
-          <input class="input" id="fName" name="name" maxlength="80" placeholder="ชื่อ หรือชื่อเล่น" required></label>
-        <label class="field"><span>เบอร์โทร <small>(ไม่บังคับ)</small></span>
+        <div class="form-title"><i class="fa-solid fa-user"></i> <span data-i18n="customer">ข้อมูลผู้สั่ง</span></div>
+        <label class="field"><span><span data-i18n="name">ชื่อผู้สั่ง</span> *</span>
+          <input class="input" id="fName" name="name" maxlength="80" data-i18n-ph="namePh" placeholder="ชื่อ หรือชื่อเล่น" required></label>
+        <label class="field"><span><span data-i18n="phone">เบอร์โทร</span> <small data-i18n="optional">(ไม่บังคับ)</small></span>
           <input class="input" id="fPhone" name="tel" type="tel" inputmode="tel" maxlength="20" placeholder="08x-xxx-xxxx"></label>
-        <label class="field"><span>หมายเหตุ <small>(ไม่บังคับ)</small></span>
-          <textarea class="input" id="fNote" maxlength="300" rows="2" placeholder="เช่น แผนก / โต๊ะ / ไม่ใส่น้ำแข็ง"></textarea></label>
+        <label class="field"><span><span data-i18n="note">หมายเหตุ</span> <small data-i18n="optional">(ไม่บังคับ)</small></span>
+          <textarea class="input" id="fNote" maxlength="300" rows="2" data-i18n-ph="notePh" placeholder="เช่น แผนก / โต๊ะ / ไม่ใส่น้ำแข็ง"></textarea></label>
       </form>
     </div>
     <div class="drawer-foot">

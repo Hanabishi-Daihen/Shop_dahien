@@ -2,25 +2,134 @@
 (function () {
   'use strict';
 
+  // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ข้อความ 3 ภาษา ▰▱▰▱▰▱▰▱▰▱
+  var I18N = {
+    th: {
+      cart: 'ตะกร้าสินค้า', close: 'ปิด', clear: 'ล้างคำค้น', search: 'ค้นหาเมนู', searchPh: 'ค้นหาเมนู เช่น ลาเต้, ชาเขียว',
+      heroTitle: 'สั่งเครื่องดื่มออนไลน์', heroText: 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย',
+      budgetTitle: 'งบบริษัท แก้วละ {b}', budgetText: 'เมนูที่ราคาเกินงบ ผู้สั่งจ่ายส่วนต่างเอง',
+      closedBanner: 'ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้', closedShort: 'ร้านปิดรับออเดอร์ชั่วคราว',
+      all: 'ทั้งหมด', inBudget: 'ในงบ', payMore: 'จ่ายเพิ่ม {n}', sweetness: 'ระดับความหวาน', sweet: 'หวาน {s}%',
+      addToCart: 'ใส่ตะกร้า', dec: 'ลด', inc: 'เพิ่ม', remove: 'ลบรายการ',
+      noResult: 'ไม่พบเมนูที่ค้นหา', showAll: 'ดูเมนูทั้งหมด',
+      viewCart: 'ดูตะกร้า', items: '{n} รายการ', extraToPay: 'ส่วนต่างที่ต้องจ่ายเอง {m}', allInBudget: 'อยู่ในงบทั้งหมด ไม่ต้องจ่ายเพิ่ม 🎉',
+      myCart: 'ตะกร้าของฉัน', cartEmpty: 'ยังไม่มีสินค้าในตะกร้า', perUnit: '{m}/{u}', diff: 'ส่วนต่าง {n}',
+      total: 'รวม {n} รายการ', companyPays: 'บริษัทจ่าย (งบ {b}/แก้ว)', youPay: 'ส่วนต่างที่คุณต้องจ่าย', noExtra: 'คุณไม่ต้องจ่ายเพิ่ม',
+      amountDue: 'ยอดที่ต้องชำระ', confirm: 'ยืนยันการสั่ง', confirmExtra: 'ยืนยันการสั่ง · จ่ายเพิ่ม {m}', confirmTotal: 'ยืนยันการสั่ง · {m}',
+      customer: 'ข้อมูลผู้สั่ง', name: 'ชื่อผู้สั่ง', namePh: 'ชื่อ หรือชื่อเล่น', phone: 'เบอร์โทร', note: 'หมายเหตุ', optional: '(ไม่บังคับ)',
+      notePh: 'เช่น แผนก / โต๊ะ / ไม่ใส่น้ำแข็ง', admin: 'ผู้ดูแล',
+      added: 'เพิ่ม {name} × {n} แล้ว', chooseSweet: 'กรุณาเลือกระดับความหวาน', onlyLeft: '"{name}" เหลือเพียง {n}',
+      maxQty: 'สั่งได้สูงสุด {n} ต่อรายการ', enterName: 'กรุณาใส่ชื่อผู้สั่ง', removedSoldOut: 'มีเมนูในตะกร้าที่หมดแล้ว ระบบนำออกให้แล้ว',
+      sending: 'กำลังส่งออเดอร์…', success: 'สั่งซื้อสำเร็จ!', yourQueue: 'เลขคิวของคุณ', orderNo: 'รหัสออเดอร์ {id}',
+      payExtra: 'ส่วนต่างที่ต้องจ่าย {m}', inBudgetDone: 'อยู่ในงบ ไม่ต้องจ่ายเพิ่ม 🎉', payTotal: 'ยอดที่ต้องชำระ {m}',
+      ok: 'ตกลง', failed: 'สั่งซื้อไม่สำเร็จ', queue: 'คิว #{q}', checking: 'กำลังตรวจสอบ…', checkFailed: 'ตรวจสอบไม่ได้',
+      st_new: 'รอทำ', st_done: 'เสร็จแล้ว', st_cancel: 'ยกเลิก', ahead: 'มีคิวก่อนหน้าอีก {n} คิว', preparing: 'กำลังเตรียมเครื่องดื่มของคุณ',
+      ready: 'มารับเครื่องดื่มได้เลย ☕', cancelled: 'ออเดอร์นี้ถูกยกเลิก', extraStatus: 'ส่วนต่าง {m} · {p}', paid: 'จ่ายแล้ว', unpaid: 'ยังไม่จ่าย',
+      loadFailed: 'โหลดเมนูไม่สำเร็จ', retry: 'ลองใหม่', error: 'เกิดข้อผิดพลาด',
+      money: '{n} บาท', moneyHtml: '{n} <small>บาท</small>', badge: '+{n} บาท'
+    },
+    en: {
+      cart: 'Cart', close: 'Close', clear: 'Clear search', search: 'Search menu', searchPh: 'Search e.g. latte, green tea',
+      heroTitle: 'Order drinks online', heroText: 'Pick a drink, choose the sweetness, and place your order.',
+      budgetTitle: 'Company budget: {b} per cup', budgetText: 'For drinks over budget, you pay the difference.',
+      closedBanner: 'The shop is not taking orders right now. You can still browse the menu.', closedShort: 'Not taking orders right now',
+      all: 'All', inBudget: 'In budget', payMore: 'Pay +{n}', sweetness: 'Sweetness', sweet: 'Sweet {s}%',
+      addToCart: 'Add', dec: 'Decrease', inc: 'Increase', remove: 'Remove',
+      noResult: 'No drinks found', showAll: 'Show all',
+      viewCart: 'View cart', items: '{n} items', extraToPay: 'You pay {m} extra', allInBudget: 'All within budget — nothing to pay 🎉',
+      myCart: 'My cart', cartEmpty: 'Your cart is empty', perUnit: '{m}/{u}', diff: 'Extra {n}',
+      total: 'Total ({n} items)', companyPays: 'Company pays (budget {b}/cup)', youPay: 'You pay', noExtra: 'Nothing extra to pay',
+      amountDue: 'Amount due', confirm: 'Place order', confirmExtra: 'Place order · pay {m}', confirmTotal: 'Place order · {m}',
+      customer: 'Your details', name: 'Name', namePh: 'Your name or nickname', phone: 'Phone', note: 'Note', optional: '(optional)',
+      notePh: 'e.g. department / table / no ice', admin: 'Admin',
+      added: 'Added {name} × {n}', chooseSweet: 'Please choose a sweetness level', onlyLeft: 'Only {n} left of "{name}"',
+      maxQty: 'Maximum {n} per item', enterName: 'Please enter your name', removedSoldOut: 'Sold-out items were removed from your cart',
+      sending: 'Sending your order…', success: 'Order placed!', yourQueue: 'Your queue number', orderNo: 'Order no. {id}',
+      payExtra: 'Please pay {m}', inBudgetDone: 'Within budget — nothing to pay 🎉', payTotal: 'Amount due {m}',
+      ok: 'OK', failed: 'Order failed', queue: 'Queue #{q}', checking: 'Checking…', checkFailed: 'Could not check status',
+      st_new: 'Waiting', st_done: 'Ready', st_cancel: 'Cancelled', ahead: '{n} order(s) ahead of you', preparing: 'Your drink is being prepared',
+      ready: 'Your drink is ready for pickup ☕', cancelled: 'This order was cancelled', extraStatus: 'Extra {m} · {p}', paid: 'Paid', unpaid: 'Not paid',
+      loadFailed: 'Could not load the menu', retry: 'Try again', error: 'Something went wrong',
+      money: '฿{n}', moneyHtml: '<small>฿</small>{n}', badge: '+฿{n}'
+    },
+    ja: {
+      cart: 'カート', close: '閉じる', clear: '検索をクリア', search: 'メニュー検索', searchPh: 'メニューを検索（例：ラテ、緑茶）',
+      heroTitle: 'ドリンクをオンライン注文', heroText: 'メニューと甘さを選んで、注文してください。',
+      budgetTitle: '会社負担：1杯 {b}まで', budgetText: '予算を超える差額はご自身でお支払いください。',
+      closedBanner: 'ただいま注文の受付を停止しています。メニューの閲覧のみ可能です。', closedShort: '注文受付停止中',
+      all: 'すべて', inBudget: '予算内', payMore: '差額 {n}', sweetness: '甘さ', sweet: '甘さ {s}%',
+      addToCart: 'カートへ', dec: '減らす', inc: '増やす', remove: '削除',
+      noResult: '該当するメニューがありません', showAll: 'すべて表示',
+      viewCart: 'カートを見る', items: '{n}点', extraToPay: '差額 {m} をお支払いください', allInBudget: 'すべて予算内です 🎉',
+      myCart: 'カート', cartEmpty: 'カートは空です', perUnit: '{m}/{u}', diff: '差額 {n}',
+      total: '合計（{n}点）', companyPays: '会社負担（1杯 {b}まで）', youPay: 'お客様のお支払い', noExtra: '追加のお支払いはありません',
+      amountDue: 'お支払い金額', confirm: '注文を確定', confirmExtra: '注文を確定 · 差額 {m}', confirmTotal: '注文を確定 · {m}',
+      customer: 'ご注文者情報', name: 'お名前', namePh: 'お名前またはニックネーム', phone: '電話番号', note: '備考', optional: '（任意）',
+      notePh: '例：部署 / 席 / 氷なし', admin: '管理者',
+      added: '{name} × {n} を追加しました', chooseSweet: '甘さを選んでください', onlyLeft: '「{name}」は残り{n}点です',
+      maxQty: '1品につき最大{n}点まで', enterName: 'お名前を入力してください', removedSoldOut: '売り切れの商品をカートから削除しました',
+      sending: '注文を送信中…', success: 'ご注文ありがとうございます！', yourQueue: 'お客様の番号', orderNo: '注文番号 {id}',
+      payExtra: '差額 {m} をお支払いください', inBudgetDone: '予算内です。お支払いは不要です 🎉', payTotal: 'お支払い金額 {m}',
+      ok: 'OK', failed: '注文できませんでした', queue: '番号 #{q}', checking: '確認中…', checkFailed: '確認できませんでした',
+      st_new: '準備待ち', st_done: '完成', st_cancel: 'キャンセル', ahead: 'お客様の前に{n}件の注文があります', preparing: 'ドリンクを準備しています',
+      ready: 'ドリンクができました。お受け取りください ☕', cancelled: 'この注文はキャンセルされました', extraStatus: '差額 {m} · {p}', paid: '支払い済み', unpaid: '未払い',
+      loadFailed: 'メニューを読み込めませんでした', retry: '再読み込み', error: 'エラーが発生しました',
+      money: '{n}バーツ', moneyHtml: '{n} <small>バーツ</small>', badge: '+{n}バーツ'
+    }
+  };
+  var UNITS = {
+    'แก้ว': { en: 'cup', ja: '杯' }, 'ชิ้น': { en: 'piece', ja: '個' }, 'ขวด': { en: 'bottle', ja: '本' },
+    'กล่อง': { en: 'box', ja: '箱' }, 'ถุง': { en: 'bag', ja: '袋' }, 'จาน': { en: 'plate', ja: '皿' }
+  };
+  var STATUS_KEY = { 'รอทำ': 'st_new', 'เสร็จแล้ว': 'st_done', 'ยกเลิก': 'st_cancel' };
+
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 สถานะของหน้า ▰▱▰▱▰▱▰▱▰▱
-  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', LAST_KEY = 'last_order_v2', MAX_QTY = 20;
+  var CART_KEY = 'cart_v2', CUSTOMER_KEY = 'customer_v2', LAST_KEY = 'last_order_v2', LANG_KEY = 'lang_v1', MAX_QTY = 20;
   var S = {
     settings: window.__CFG__ || { budget: 0, shopOpen: true },
-    products: [], byId: {}, categories: [],
-    cat: 'ทั้งหมด', q: '',
+    products: [], byId: {}, categories: [], catMap: {},
+    cat: '', q: '',
     picks: {},                 // id -> { sweet, qty } ที่เลือกบนการ์ด
     cart: readJson(CART_KEY, []),
+    lang: detectLang(),
     loading: true, submitting: false
   };
 
   var $ = function (id) { return document.getElementById(id); };
   function readJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function detectLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(LANG_KEY); } catch (e) {}
+    if (saved && I18N[saved]) return saved;
+    // ค่าเริ่มต้นภาษาไทย (คนไทยหลายคนตั้งมือถือเป็นภาษาอังกฤษ) — เปิดภาษาญี่ปุ่นให้อัตโนมัติถ้าเครื่องตั้งเป็นญี่ปุ่น
+    var nav = String(navigator.language || 'th').slice(0, 2).toLowerCase();
+    return nav === 'ja' ? 'ja' : 'th';
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function baht(n) { return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); }
+  function num(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function r2(n) { return Math.round(n * 100) / 100; }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function errMsg(e) { return String((e && e.message) || e || 'เกิดข้อผิดพลาด').replace(/^(Exception|Error):\s*/, ''); }
+
+  /** แปลข้อความตามภาษาที่เลือก — t('key', {n: 1}) */
+  function t(key, p) {
+    var s = (I18N[S.lang] && I18N[S.lang][key]) || I18N.th[key] || key;
+    return p ? s.replace(/\{(\w+)\}/g, function (_, k) { return p[k] == null ? '' : p[k]; }) : s;
+  }
+  function money(n) { return t('money', { n: num(n) }); }
+  function moneyHtml(n) { return t('moneyHtml', { n: num(n) }); }
+  function pname(p) { return (S.lang !== 'th' && p.i18n && p.i18n[S.lang] && p.i18n[S.lang].name) || p.name; }
+  function pdesc(p) { return (S.lang !== 'th' && p.i18n && p.i18n[S.lang] && p.i18n[S.lang].desc) || p.desc; }
+  function unitName(u) { return (S.lang !== 'th' && UNITS[u] && UNITS[u][S.lang]) || u || (S.lang === 'th' ? 'แก้ว' : UNITS['แก้ว'][S.lang]); }
+  function catLabel(name) { var c = S.catMap[name]; return (S.lang !== 'th' && c && c[S.lang]) || name; }
+  function notice() { var s = S.settings; return (S.lang !== 'th' && s.noticeI18n && s.noticeI18n[S.lang]) || s.notice; }
+
+  /** error จาก server มาในรูป "CODE|ข้อความ" */
+  function errInfo(e) {
+    var m = String((e && e.message) || e || t('error')).replace(/^(Exception|Error):\s*/, '');
+    var i = m.indexOf('|');
+    return i > 0 && /^[A-Z_]+$/.test(m.slice(0, i)) ? { code: m.slice(0, i), msg: m.slice(i + 1) } : { code: '', msg: m };
+  }
 
   /** เรียกฟังก์ชันฝั่ง server แบบ Promise (มีทั้ง success และ failure handler) */
   function run(fn) {
@@ -50,29 +159,50 @@
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 Toast ▰▱▰▱▰▱▰▱▰▱
   var toastTimer;
   function toast(msg, isErr) {
-    var t = $('toast');
-    t.textContent = msg; t.className = 'toast show' + (isErr ? ' err' : '');
+    var el = $('toast');
+    el.textContent = msg; el.className = 'toast show' + (isErr ? ' err' : '');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.className = 'toast' + (isErr ? ' err' : ''); }, 2200);
+    toastTimer = setTimeout(function () { el.className = 'toast' + (isErr ? ' err' : ''); }, 2200);
+  }
+
+  // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 เปลี่ยนภาษา ▰▱▰▱▰▱▰▱▰▱
+  function applyStatic() {
+    document.documentElement.lang = S.lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+    document.querySelectorAll('#langSwitch [data-lang]').forEach(function (b) {
+      var on = b.getAttribute('data-lang') === S.lang;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
+  function setLang(lang) {
+    if (!I18N[lang] || lang === S.lang) return;
+    S.lang = lang;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    clearTimeout(toastTimer); $('toast').className = 'toast';
+    applyStatic(); renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyQueue();
+    if ($('drawer').classList.contains('show')) renderDrawer();
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 แบนเนอร์ / ร้านปิด ▰▱▰▱▰▱▰▱▰▱
   function renderHero() {
-    var s = S.settings;
+    var s = S.settings, n = notice();
     if (s.budget > 0) {
-      $('heroTitle').textContent = 'งบบริษัท แก้วละ ' + baht(s.budget) + ' บาท';
-      $('heroText').textContent = (s.notice ? s.notice + ' · ' : '') + 'เมนูที่ราคาเกินงบ ผู้สั่งจ่ายส่วนต่างเอง';
-    } else if (s.notice) {
-      $('heroText').textContent = s.notice;
+      $('heroTitle').textContent = t('budgetTitle', { b: money(s.budget) });
+      $('heroText').textContent = (n ? n + ' · ' : '') + t('budgetText');
+    } else {
+      $('heroTitle').textContent = t('heroTitle');
+      $('heroText').textContent = n || t('heroText');
     }
     $('closedCard').classList.toggle('show', !s.shopOpen);
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 หมวดหมู่ ▰▱▰▱▰▱▰▱▰▱
   function renderChips() {
-    var cats = ['ทั้งหมด'].concat(S.categories);
+    var cats = [''].concat(S.categories.map(function (c) { return c.name; }));
     $('chips').innerHTML = cats.map(function (c) {
-      return '<button type="button" class="chip' + (c === S.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+      return '<button type="button" class="chip' + (c === S.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c ? catLabel(c) : t('all')) + '</button>';
     }).join('');
   }
 
@@ -80,31 +210,31 @@
   function badgeHtml(p) {
     var b = S.settings.budget;
     if (!(b > 0)) return '';
-    return p.price <= b ? '<span class="pill pill-ok badge"><i class="fa-solid fa-circle-check"></i> ในงบ</span>'
-                        : '<span class="pill pill-warn badge">+' + baht(p.price - b) + ' บาท</span>';
+    return p.price <= b ? '<span class="pill pill-ok badge"><i class="fa-solid fa-circle-check"></i> ' + esc(t('inBudget')) + '</span>'
+                        : '<span class="pill pill-warn badge">' + esc(t('badge', { n: num(p.price - b) })) + '</span>';
   }
 
   function cardHtml(p) {
-    var pk = pick(p), open = S.settings.shopOpen;
-    var showDesc = p.desc && !(p.sweetness.length && /ความหวาน/.test(p.desc));
+    var pk = pick(p), open = S.settings.shopOpen, desc = pdesc(p);
+    var showDesc = desc && !(p.sweetness.length && /ความหวาน/.test(desc));
     var extra = S.settings.budget > 0 && p.price > S.settings.budget;
     var h = '<article class="card" data-id="' + esc(p.id) + '">' +
-      '<div class="card-img"><img loading="lazy" src="' + esc(p.image || PLACEHOLDER) + '" alt="' + esc(p.name) + '" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' + badgeHtml(p) + '</div>' +
+      '<div class="card-img"><img loading="lazy" src="' + esc(p.image || PLACEHOLDER) + '" alt="' + esc(pname(p)) + '" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' + badgeHtml(p) + '</div>' +
       '<div class="card-body">' +
-      '<h3>' + esc(p.name) + '</h3>' + (showDesc ? '<p class="desc">' + esc(p.desc) + '</p>' : '') +
-      '<div class="price-row"><span class="price">' + baht(p.price) + ' <small>บาท</small></span>' +
-      (extra ? '<span class="extra-note">จ่ายเพิ่ม ' + baht(p.price - S.settings.budget) + '</span>' : '') + '</div>';
+      '<h3>' + esc(pname(p)) + '</h3>' + (showDesc ? '<p class="desc">' + esc(desc) + '</p>' : '') +
+      '<div class="price-row"><span class="price">' + moneyHtml(p.price) + '</span>' +
+      (extra ? '<span class="extra-note">' + esc(t('payMore', { n: num(p.price - S.settings.budget) })) + '</span>' : '') + '</div>';
     if (p.sweetness.length) {
-      h += '<div class="sweet-label">ระดับความหวาน</div><div class="sweet" role="radiogroup" aria-label="ระดับความหวาน">' +
+      h += '<div class="sweet-label">' + esc(t('sweetness')) + '</div><div class="sweet" role="radiogroup" aria-label="' + esc(t('sweetness')) + '">' +
         p.sweetness.map(function (s) {
           var on = s === pk.sweet;
           return '<button type="button" role="radio" aria-checked="' + on + '" class="' + (on ? 'on' : '') + '" data-act="sweet" data-v="' + esc(s) + '">' + esc(s) + '%</button>';
         }).join('') + '</div>';
     }
     h += '<div class="actions">' +
-      '<div class="stepper"><button type="button" data-act="dec" aria-label="ลด"' + (pk.qty <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-minus"></i></button>' +
-      '<span>' + pk.qty + '</span><button type="button" data-act="inc" aria-label="เพิ่ม"' + (pk.qty >= Math.min(MAX_QTY, p.stock) ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
-      '<button type="button" class="btn" data-act="add"' + (open ? '' : ' disabled') + '><i class="fa-solid fa-cart-plus"></i><span class="t">ใส่ตะกร้า</span></button>' +
+      '<div class="stepper"><button type="button" data-act="dec" aria-label="' + esc(t('dec')) + '"' + (pk.qty <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-minus"></i></button>' +
+      '<span>' + pk.qty + '</span><button type="button" data-act="inc" aria-label="' + esc(t('inc')) + '"' + (pk.qty >= Math.min(MAX_QTY, p.stock) ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
+      '<button type="button" class="btn" data-act="add"' + (open ? '' : ' disabled') + '><i class="fa-solid fa-cart-plus"></i><span class="t">' + esc(t('addToCart')) + '</span></button>' +
       '</div></div></article>';
     return h;
   }
@@ -112,8 +242,13 @@
   function filtered() {
     var q = S.q.trim().toLowerCase();
     return S.products.filter(function (p) {
-      if (S.cat !== 'ทั้งหมด' && p.category !== S.cat) return false;
-      if (q && (p.name + ' ' + p.desc + ' ' + p.category).toLowerCase().indexOf(q) < 0) return false;
+      if (S.cat && !q && p.category !== S.cat) return false;   // ค้นหา = หาจากทุกหมวด
+      if (q) {
+        var c = S.catMap[p.category] || {};
+        var hay = [p.name, p.desc, p.category, c.en, c.ja,
+          p.i18n && p.i18n.en.name, p.i18n && p.i18n.ja.name, p.i18n && p.i18n.en.desc, p.i18n && p.i18n.ja.desc].join(' ').toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
       return true;
     });
   }
@@ -127,8 +262,8 @@
     }
     var list = filtered();
     $('grid').innerHTML = list.length ? list.map(cardHtml).join('')
-      : '<div class="empty"><i class="fa-solid fa-mug-saucer"></i>ไม่พบเมนูที่ค้นหา' +
-        (S.q ? '<br><button class="btn btn-ghost btn-sm" style="margin-top:12px" type="button" data-act="resetq">ดูเมนูทั้งหมด</button>' : '') + '</div>';
+      : '<div class="empty"><i class="fa-solid fa-mug-saucer"></i>' + esc(t('noResult')) +
+        (S.q ? '<br><button class="btn btn-ghost btn-sm" style="margin-top:12px" type="button" data-act="resetq">' + esc(t('showAll')) + '</button>' : '') + '</div>';
   }
 
   function rerenderCard(id) {
@@ -139,15 +274,15 @@
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ตะกร้า ▰▱▰▱▰▱▰▱▰▱
   /** ตะกร้าเก็บแค่ id/ความหวาน/จำนวน — ราคาดึงจากเมนูล่าสุดเสมอ */
   function cartView() {
-    var lines = [], t = { qty: 0, sub: 0, company: 0, extra: 0 };
+    var lines = [], tt = { qty: 0, sub: 0, company: 0, extra: 0 };
     S.cart.forEach(function (it) {
       var p = S.byId[it.id];
       if (!p) return;
       var c = calc(p.price, it.qty);
       lines.push({ it: it, p: p, c: c });
-      t.qty += it.qty; t.sub = r2(t.sub + c.sub); t.company = r2(t.company + c.company); t.extra = r2(t.extra + c.extra);
+      tt.qty += it.qty; tt.sub = r2(tt.sub + c.sub); tt.company = r2(tt.company + c.company); tt.extra = r2(tt.extra + c.extra);
     });
-    return { lines: lines, t: t };
+    return { lines: lines, t: tt };
   }
 
   function saveCart() { saveJson(CART_KEY, S.cart); }
@@ -155,21 +290,21 @@
   function addToCart(id) {
     var p = S.byId[id];
     if (!p) return;
-    if (!S.settings.shopOpen) return toast('ร้านปิดรับออเดอร์ชั่วคราว', true);
+    if (!S.settings.shopOpen) return toast(t('closedShort'), true);
     var pk = pick(p);
-    if (p.sweetness.length && p.sweetness.indexOf(pk.sweet) < 0) return toast('กรุณาเลือกระดับความหวาน', true);
+    if (p.sweetness.length && p.sweetness.indexOf(pk.sweet) < 0) return toast(t('chooseSweet'), true);
     var key = p.id + '|' + pk.sweet;
     var exist = S.cart.filter(function (x) { return x.key === key; })[0];
     var inCart = S.cart.reduce(function (a, x) { return a + (x.id === p.id ? x.qty : 0); }, 0);
-    if (inCart + pk.qty > p.stock) return toast('"' + p.name + '" เหลือเพียง ' + p.stock + ' ' + (p.unit || 'ชิ้น'), true);
+    if (inCart + pk.qty > p.stock) return toast(t('onlyLeft', { name: pname(p), n: p.stock }), true);
     if (exist) {
-      if (exist.qty + pk.qty > MAX_QTY) return toast('สั่งได้สูงสุด ' + MAX_QTY + ' ต่อรายการ', true);
+      if (exist.qty + pk.qty > MAX_QTY) return toast(t('maxQty', { n: MAX_QTY }), true);
       exist.qty += pk.qty;
     } else {
       S.cart.push({ key: key, id: p.id, sweet: pk.sweet, qty: pk.qty });
     }
     saveCart();
-    toast('เพิ่ม ' + p.name + (pk.sweet !== '' ? ' (หวาน ' + pk.sweet + '%)' : '') + ' × ' + pk.qty + ' แล้ว');
+    toast(t('added', { name: pname(p) + (pk.sweet !== '' ? ' (' + t('sweet', { s: pk.sweet }) + ')' : ''), n: pk.qty }));
     pk.qty = 1;
     rerenderCard(p.id);
     renderCartBar(true);
@@ -179,23 +314,23 @@
     var v = cartView(), n = v.t.qty;
     $('cartbar').classList.toggle('show', n > 0 && !$('drawer').classList.contains('show'));
     $('cbCount').textContent = n;
-    $('cbTotal').textContent = baht(v.t.sub) + ' บาท';
+    $('cbTotal').textContent = money(v.t.sub);
     $('cbExtra').textContent = S.settings.budget > 0
-      ? (v.t.extra > 0 ? 'ส่วนต่างที่ต้องจ่ายเอง ' + baht(v.t.extra) + ' บาท' : 'อยู่ในงบทั้งหมด ไม่ต้องจ่ายเพิ่ม 🎉')
-      : n + ' รายการ';
+      ? (v.t.extra > 0 ? t('extraToPay', { m: money(v.t.extra) }) : t('allInBudget'))
+      : t('items', { n: n });
     var c = $('cartTopCount');
     c.textContent = n; c.classList.toggle('show', n > 0);
     if (bump && c.animate) c.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 250 });
   }
 
   function renderDrawer() {
-    var v = cartView(), b = S.settings.budget;
+    var v = cartView(), b = S.settings.budget, btn = $('btnSubmit');
     if (!v.lines.length) {
-      $('cartLines').innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-bag-shopping"></i>ยังไม่มีสินค้าในตะกร้า</div>';
+      $('cartLines').innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-bag-shopping"></i>' + esc(t('cartEmpty')) + '</div>';
       $('sumbox').style.display = 'none';
       $('orderForm').style.display = 'none';
-      $('btnSubmit').disabled = true;
-      $('btnSubmit').querySelector('span').textContent = 'ยืนยันการสั่ง';
+      btn.disabled = true;
+      btn.querySelector('span').textContent = t('confirm');
       return;
     }
     $('sumbox').style.display = ''; $('orderForm').style.display = '';
@@ -203,30 +338,29 @@
       var it = l.it, p = l.p;
       return '<div class="line" data-key="' + esc(it.key) + '">' +
         '<img src="' + esc(p.image || PLACEHOLDER) + '" alt="" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' +
-        '<div class="info"><div class="nm">' + esc(p.name) + '</div>' +
-        '<div class="meta">' + (it.sweet !== '' ? '<span class="pill pill-warn">หวาน ' + esc(it.sweet) + '%</span>' : '') +
-        '<span class="pill">' + baht(p.price) + ' บาท/' + esc(p.unit || 'แก้ว') + '</span></div>' +
+        '<div class="info"><div class="nm">' + esc(pname(p)) + '</div>' +
+        '<div class="meta">' + (it.sweet !== '' ? '<span class="pill pill-warn">' + esc(t('sweet', { s: it.sweet })) + '</span>' : '') +
+        '<span class="pill">' + esc(t('perUnit', { m: money(p.price), u: unitName(p.unit) })) + '</span></div>' +
         '<div class="row"><div class="stepper">' +
-        '<button type="button" data-act="ldec" aria-label="ลด"><i class="fa-solid fa-' + (it.qty <= 1 ? 'trash-can' : 'minus') + '"></i></button>' +
-        '<span>' + it.qty + '</span><button type="button" data-act="linc" aria-label="เพิ่ม"' + (it.qty >= MAX_QTY ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
-        '<div class="amt">' + baht(l.c.sub) + ' บาท' + (l.c.extra > 0 && b > 0 ? '<small>ส่วนต่าง ' + baht(l.c.extra) + '</small>' : '') + '</div>' +
+        '<button type="button" data-act="ldec" aria-label="' + esc(t('dec')) + '"><i class="fa-solid fa-' + (it.qty <= 1 ? 'trash-can' : 'minus') + '"></i></button>' +
+        '<span>' + it.qty + '</span><button type="button" data-act="linc" aria-label="' + esc(t('inc')) + '"' + (it.qty >= MAX_QTY ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
+        '<div class="amt">' + esc(money(l.c.sub)) + (l.c.extra > 0 && b > 0 ? '<small>' + esc(t('diff', { n: num(l.c.extra) })) + '</small>' : '') + '</div>' +
         '</div></div>' +
-        '<button type="button" class="rm" data-act="lrm" aria-label="ลบรายการ"><i class="fa-solid fa-xmark"></i></button></div>';
+        '<button type="button" class="rm" data-act="lrm" aria-label="' + esc(t('remove')) + '"><i class="fa-solid fa-xmark"></i></button></div>';
     }).join('');
 
-    var t = v.t, html = '<div class="r"><span>รวม ' + t.qty + ' รายการ</span><span>' + baht(t.sub) + ' บาท</span></div>';
+    var tt = v.t, html = '<div class="r"><span>' + esc(t('total', { n: tt.qty })) + '</span><span>' + esc(money(tt.sub)) + '</span></div>';
     if (b > 0) {
-      html += '<div class="r"><span>บริษัทจ่าย (งบ ' + baht(b) + ' บาท/แก้ว)</span><span>− ' + baht(t.company) + ' บาท</span></div>' +
-        '<div class="r big ' + (t.extra > 0 ? 'warn' : 'ok') + '"><span>' + (t.extra > 0 ? 'ส่วนต่างที่คุณต้องจ่าย' : 'คุณไม่ต้องจ่ายเพิ่ม') + '</span><span>' + baht(t.extra) + ' บาท</span></div>';
+      html += '<div class="r"><span>' + esc(t('companyPays', { b: money(b) })) + '</span><span>− ' + esc(money(tt.company)) + '</span></div>' +
+        '<div class="r big ' + (tt.extra > 0 ? 'warn' : 'ok') + '"><span>' + esc(tt.extra > 0 ? t('youPay') : t('noExtra')) + '</span><span>' + esc(money(tt.extra)) + '</span></div>';
     } else {
-      html += '<div class="r big"><span>ยอดที่ต้องชำระ</span><span>' + baht(t.sub) + ' บาท</span></div>';
+      html += '<div class="r big"><span>' + esc(t('amountDue')) + '</span><span>' + esc(money(tt.sub)) + '</span></div>';
     }
     $('sumbox').innerHTML = html;
 
-    var btn = $('btnSubmit');
     btn.disabled = S.submitting || !S.settings.shopOpen;
-    btn.querySelector('span').textContent = !S.settings.shopOpen ? 'ร้านปิดรับออเดอร์ชั่วคราว'
-      : (b > 0 ? (t.extra > 0 ? 'ยืนยันการสั่ง · จ่ายเพิ่ม ' + baht(t.extra) + ' บาท' : 'ยืนยันการสั่ง') : 'ยืนยันการสั่ง · ' + baht(t.sub) + ' บาท');
+    btn.querySelector('span').textContent = !S.settings.shopOpen ? t('closedShort')
+      : (b > 0 ? (tt.extra > 0 ? t('confirmExtra', { m: money(tt.extra) }) : t('confirm')) : t('confirmTotal', { m: money(tt.sub) }));
   }
 
   function openDrawer() {
@@ -249,25 +383,29 @@
     if (remove || it.qty + delta <= 0) S.cart.splice(idx, 1);
     else {
       var inCart = S.cart.reduce(function (a, x) { return a + (x.id === it.id ? x.qty : 0); }, 0);
-      if (delta > 0 && p && inCart + delta > p.stock) return toast('"' + p.name + '" เหลือเพียง ' + p.stock, true);
+      if (delta > 0 && p && inCart + delta > p.stock) return toast(t('onlyLeft', { name: pname(p), n: p.stock }), true);
       it.qty = Math.min(MAX_QTY, it.qty + delta);
     }
     saveCart(); renderDrawer(); renderCartBar();
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 ส่งออเดอร์ ▰▱▰▱▰▱▰▱▰▱
+  function box(bg, fg, text) {
+    return '<div style="margin-top:10px;padding:10px;border-radius:12px;background:' + bg + ';color:' + fg + ';font-weight:700">' + esc(text) + '</div>';
+  }
+
   function submitOrder() {
     if (S.submitting) return;
     var v = cartView();
-    if (!v.lines.length) return toast('ยังไม่มีสินค้าในตะกร้า', true);
+    if (!v.lines.length) return toast(t('cartEmpty'), true);
     var name = $('fName').value.trim();
-    if (!name) { $('fName').focus(); return toast('กรุณาใส่ชื่อผู้สั่ง', true); }
+    if (!name) { $('fName').focus(); return toast(t('enterName'), true); }
     var payload = {
-      name: name, phone: $('fPhone').value.trim(), note: $('fNote').value.trim(),
+      name: name, phone: $('fPhone').value.trim(), note: $('fNote').value.trim(), lang: S.lang,
       items: v.lines.map(function (l) { return { id: l.it.id, sweet: l.it.sweet, qty: l.it.qty }; })
     };
     S.submitting = true; renderDrawer();
-    Swal.fire({ title: 'กำลังส่งออเดอร์…', allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+    Swal.fire({ title: t('sending'), allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
 
     run('placeOrder', payload).then(function (res) {
       S.cart = []; saveCart();
@@ -277,25 +415,25 @@
       S.submitting = false;
       closeDrawer(); renderCartBar(); renderMyQueue();
       var lines = res.items.map(function (it) {
-        return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0"><span>' + esc(it.name) +
-          (it.sweet !== '' ? ' <small style="color:#a0602a">หวาน ' + esc(it.sweet) + '%</small>' : '') + ' × ' + it.qty + '</span><span>' + baht(it.subtotal) + '</span></div>';
+        var p = S.byId[it.id], nm = p ? pname(p) : it.name;
+        return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0"><span>' + esc(nm) +
+          (it.sweet !== '' ? ' <small style="color:#a0602a">' + esc(t('sweet', { s: it.sweet })) + '</small>' : '') + ' × ' + it.qty + '</span><span>' + esc(money(it.subtotal)) + '</span></div>';
       }).join('');
       var pay = res.budget > 0
-        ? (res.extra > 0 ? '<div style="margin-top:10px;padding:10px;border-radius:12px;background:#fbf0e2;color:#8a4f1c;font-weight:700">ส่วนต่างที่ต้องจ่าย ' + baht(res.extra) + ' บาท</div>'
-                         : '<div style="margin-top:10px;padding:10px;border-radius:12px;background:#e6f1eb;color:#2f6b4f;font-weight:700">อยู่ในงบ ไม่ต้องจ่ายเพิ่ม 🎉</div>')
-        : '<div style="margin-top:10px;padding:10px;border-radius:12px;background:#fbf0e2;color:#8a4f1c;font-weight:700">ยอดที่ต้องชำระ ' + baht(res.total) + ' บาท</div>';
+        ? (res.extra > 0 ? box('#fbf0e2', '#8a4f1c', t('payExtra', { m: money(res.extra) })) : box('#e6f1eb', '#2f6b4f', t('inBudgetDone')))
+        : box('#fbf0e2', '#8a4f1c', t('payTotal', { m: money(res.total) }));
       return Swal.fire({
-        icon: 'success', title: 'สั่งซื้อสำเร็จ!',
-        html: '<div style="color:#8a7f76">เลขคิวของคุณ</div><div class="q-big">#' + res.queue + '</div>' +
-          '<div style="color:#8a7f76;font-size:13px;margin-bottom:10px">รหัสออเดอร์ ' + esc(res.id) + '</div>' +
+        icon: 'success', title: t('success'),
+        html: '<div style="color:#8a7f76">' + esc(t('yourQueue')) + '</div><div class="q-big">#' + res.queue + '</div>' +
+          '<div style="color:#8a7f76;font-size:13px;margin-bottom:10px">' + esc(t('orderNo', { id: res.id })) + '</div>' +
           '<div style="text-align:left;border-top:1px dashed #ece6de;padding-top:8px">' + lines + '</div>' + pay,
-        confirmButtonText: 'ตกลง'
+        confirmButtonText: t('ok')
       });
     }).catch(function (e) {
       S.submitting = false; renderDrawer();
-      var msg = errMsg(e);
-      Swal.fire({ icon: 'error', title: 'สั่งซื้อไม่สำเร็จ', text: msg, confirmButtonText: 'ปิด' });
-      if (/หมด|เหลือ|ปิดรับ/.test(msg)) loadMenu(true);
+      var info = errInfo(e);
+      Swal.fire({ icon: 'error', title: t('failed'), text: info.msg, confirmButtonText: t('close') });
+      if (/SOLD_OUT|STOCK|CLOSED/.test(info.code)) loadMenu(true);
     });
   }
 
@@ -304,22 +442,24 @@
     var last = readJson(LAST_KEY, null), b = $('btnMyQueue');
     var show = last && last.day === today();
     b.classList.toggle('show', !!show);
-    if (show) b.querySelector('span').textContent = 'คิว #' + last.queue;
+    if (show) b.querySelector('span').innerHTML = '<span class="t">' + esc(t('queue', { q: '' }).replace('#', '').trim()) + ' </span>#' + esc(last.queue);
   }
 
   function checkMyQueue() {
     var last = readJson(LAST_KEY, null);
     if (!last) return;
-    Swal.fire({ title: 'กำลังตรวจสอบ…', didOpen: function () { Swal.showLoading(); } });
-    run('getOrderStatus', last.id).then(function (r) {
-      var icon = r.status === 'เสร็จแล้ว' ? 'success' : r.status === 'ยกเลิก' ? 'error' : 'info';
-      var sub = r.status === 'รอทำ' ? (r.queueAhead > 0 ? 'มีคิวก่อนหน้าอีก ' + r.queueAhead + ' คิว' : 'กำลังเตรียมเครื่องดื่มของคุณ') :
-        r.status === 'เสร็จแล้ว' ? 'มารับเครื่องดื่มได้เลย ☕' : 'ออเดอร์นี้ถูกยกเลิก';
+    Swal.fire({ title: t('checking'), didOpen: function () { Swal.showLoading(); } });
+    run('getOrderStatus', last.id, S.lang).then(function (r) {
+      var key = STATUS_KEY[r.status] || 'st_new';
+      var icon = key === 'st_done' ? 'success' : key === 'st_cancel' ? 'error' : 'info';
+      var sub = key === 'st_new' ? (r.queueAhead > 0 ? t('ahead', { n: r.queueAhead }) : t('preparing')) :
+        key === 'st_done' ? t('ready') : t('cancelled');
       Swal.fire({
-        icon: icon, title: 'คิว #' + r.queue + ' · ' + r.status, text: sub,
-        footer: r.extra > 0 ? 'ส่วนต่าง ' + baht(r.extra) + ' บาท · ' + r.pay : '', confirmButtonText: 'ตกลง'
+        icon: icon, title: t('queue', { q: r.queue }) + ' · ' + t(key), text: sub,
+        footer: r.extra > 0 ? esc(t('extraStatus', { m: money(r.extra), p: r.pay === 'จ่ายแล้ว' ? t('paid') : t('unpaid') })) : '',
+        confirmButtonText: t('ok')
       });
-    }).catch(function (e) { Swal.fire({ icon: 'error', title: 'ตรวจสอบไม่ได้', text: errMsg(e) }); });
+    }).catch(function (e) { Swal.fire({ icon: 'error', title: t('checkFailed'), text: errInfo(e).msg, confirmButtonText: t('close') }); });
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 โหลดเมนู ▰▱▰▱▰▱▰▱▰▱
@@ -329,25 +469,31 @@
       S.settings = data.settings;
       S.products = data.products;
       S.categories = data.categories;
-      S.byId = {};
+      S.byId = {}; S.catMap = {};
       S.products.forEach(function (p) { S.byId[p.id] = p; });
-      if (S.cat !== 'ทั้งหมด' && S.categories.indexOf(S.cat) < 0) S.cat = 'ทั้งหมด';
+      S.categories.forEach(function (c) { S.catMap[c.name] = c; });
+      if (S.cat && !S.catMap[S.cat]) S.cat = '';
       // ล้างรายการในตะกร้าที่เมนูหมด/ถูกลบไปแล้ว
       var before = S.cart.length;
       S.cart = S.cart.filter(function (it) { return S.byId[it.id] && it.qty > 0; });
-      if (S.cart.length !== before) { saveCart(); toast('มีเมนูในตะกร้าที่หมดแล้ว ระบบนำออกให้แล้ว', true); }
+      if (S.cart.length !== before) { saveCart(); toast(t('removedSoldOut'), true); }
       S.loading = false;
       renderHero(); renderChips(); renderGrid(); renderCartBar();
       if ($('drawer').classList.contains('show')) renderDrawer();
     }).catch(function (e) {
       S.loading = false;
-      $('grid').innerHTML = '<div class="empty"><i class="fa-solid fa-triangle-exclamation"></i>โหลดเมนูไม่สำเร็จ<br><small>' + esc(errMsg(e)) +
-        '</small><br><button class="btn btn-sm" style="margin-top:12px" type="button" data-act="retry">ลองใหม่</button></div>';
+      $('grid').innerHTML = '<div class="empty"><i class="fa-solid fa-triangle-exclamation"></i>' + esc(t('loadFailed')) + '<br><small>' + esc(errInfo(e).msg) +
+        '</small><br><button class="btn btn-sm" style="margin-top:12px" type="button" data-act="retry">' + esc(t('retry')) + '</button></div>';
     });
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 Event ▰▱▰▱▰▱▰▱▰▱
   function bind() {
+    $('langSwitch').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-lang]');
+      if (b) setLang(b.getAttribute('data-lang'));
+    });
+
     $('chips').addEventListener('click', function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;
@@ -371,7 +517,7 @@
       if (!b) return;
       var act = b.getAttribute('data-act');
       if (act === 'retry') return loadMenu();
-      if (act === 'resetq') { $('q').value = ''; S.q = ''; S.cat = 'ทั้งหมด'; $('qClear').classList.remove('show'); renderChips(); return renderGrid(); }
+      if (act === 'resetq') { $('q').value = ''; S.q = ''; S.cat = ''; $('qClear').classList.remove('show'); renderChips(); return renderGrid(); }
       var card = b.closest('.card'), id = card && card.getAttribute('data-id'), p = S.byId[id];
       if (!p) return;
       var pk = pick(p);
@@ -409,6 +555,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     var c = readJson(CUSTOMER_KEY, null);
     if (c) { $('fName').value = c.name || ''; $('fPhone').value = c.phone || ''; }
+    applyStatic();
     bind(); renderHero(); renderChips(); renderMyQueue(); renderCartBar();
     loadMenu();
   });

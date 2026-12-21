@@ -2,6 +2,8 @@
 // - หน้าร้าน        : <URL เว็บแอป>
 // - หน้าผู้ดูแล     : <URL เว็บแอป>?page=admin
 // - ครั้งแรก: เปิดเมนู "🛠 ร้านค้า > ตั้งค่าเริ่มต้น" (หรือรันฟังก์ชัน setup) 1 ครั้ง
+// - รหัสเข้า Admin เริ่มต้น: Control123456 (เปลี่ยนได้ที่ชีต setting แถว 7 คอลัมน์ B)
+// - รองรับ 3 ภาษา (ไทย / English / 日本語) — คำแปลเมนูอยู่ในคอลัมน์ J-M ของชีตรายการสินค้า
 /*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
 
 const SH = {
@@ -19,19 +21,22 @@ const SETTING_ROWS = [
   ['ข้อความประกาศ', ''],
   ['โลโก้ (URL รูป)', ''],
   ['งบต่อแก้ว (บาท) 0 = ไม่มีงบ', '60'],
-  ['รหัสผ่านแอดมิน', ''],
+  ['รหัสเข้า Admin', 'Control123456'],
   ['สถานะร้าน (เปิด/ปิด)', 'เปิด']
 ];
 const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8 };
+
+const DEFAULT_ADMIN_PASSWORD = 'Control123456';
+const LANGS = ['th', 'en', 'ja'];
 
 const STATUS = { NEW: 'รอทำ', DONE: 'เสร็จแล้ว', CANCEL: 'ยกเลิก' };
 const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่ายแล้ว' };
 
 const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
   'รายการ', 'จำนวน', 'ยอดรวม', 'บริษัทจ่าย', 'ผู้สั่งจ่าย (ส่วนต่าง)', 'สถานะ', 'ชำระส่วนต่าง',
-  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์'];
+  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา'];
 const C = { TS: 1, DAY: 2, QUEUE: 3, NAME: 4, PHONE: 5, NOTE: 6, TEXT: 7, QTY: 8, TOTAL: 9,
-  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15 };
+  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16 };
 
 const MAX_QTY_PER_LINE = 20;
 const MAX_LINES = 30;
@@ -59,6 +64,7 @@ function include(filename) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🛠 ร้านค้า')
     .addItem('ตั้งค่าเริ่มต้น (สร้างชีต/หัวตาราง)', 'setup')
+    .addItem('แปลชื่อเมนูอัตโนมัติ (EN / JA)', 'translateMenu')
     .addToUi();
 }
 
@@ -82,8 +88,13 @@ function setup() {
     sh.getRange('E:E').setNumberFormat('@');
     sh.setColumnWidth(C.TEXT, 320);
     sh.setColumnWidth(C.ITEMS, 120);
+  } else if (sh.getRange(1, C.LANG).getValue() === '') {
+    sh.getRange(1, C.LANG).setValue(ORDER_HEADERS[C.LANG - 1]).setFontWeight('bold');
   }
-  const msg = 'ตั้งค่าเรียบร้อย ✅\n\nอย่าลืมใส่ "รหัสผ่านแอดมิน" ในชีต setting แถว 7 คอลัมน์ B';
+  ensureI18nHeaders_();
+  const msg = 'ตั้งค่าเรียบร้อย ✅\n\nรหัสเข้า Admin เริ่มต้นคือ "' + DEFAULT_ADMIN_PASSWORD + '"\n' +
+    'แนะนำให้เปลี่ยนที่ชีต setting แถว 7 คอลัมน์ B\n\n' +
+    'ต่อไป: เมนู "🛠 ร้านค้า > แปลชื่อเมนูอัตโนมัติ" เพื่อเติมชื่อภาษาอังกฤษ/ญี่ปุ่น';
   try { SpreadsheetApp.getUi().alert(msg); } catch (err) { console.log(msg); }
 }
 
@@ -96,7 +107,7 @@ function getMenu() {
   products.forEach(p => { used[p.category] = true; });
   return {
     settings: publicSettings_(),
-    categories: loadCategories_().filter(c => used[c]),
+    categories: loadCategories_().filter(c => used[c.name]),
     products: products
   };
 }
@@ -107,17 +118,19 @@ function getMenu() {
  */
 function placeOrder(payload) {
   payload = payload || {};
+  const lang = LANGS.indexOf(payload.lang) >= 0 ? payload.lang : 'th';
+  const fail = (code, a, b, c) => fail_(lang, code, a, b, c);
   const s = readSettings_();
-  if (!s.shopOpen) throw new Error('ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว');
+  if (!s.shopOpen) fail('CLOSED');
 
   const name = clean_(payload.name, 80);
-  if (!name) throw new Error('กรุณาใส่ชื่อผู้สั่ง');
+  if (!name) fail('NAME');
   const phone = clean_(payload.phone, 20).replace(/[^\d+\- ]/g, '');
   const note = clean_(payload.note, 300);
 
   const req = Array.isArray(payload.items) ? payload.items : [];
-  if (!req.length) throw new Error('ยังไม่มีสินค้าในตะกร้า');
-  if (req.length > MAX_LINES) throw new Error('รายการในตะกร้ามากเกินไป');
+  if (!req.length) fail('EMPTY');
+  if (req.length > MAX_LINES) fail('TOO_MANY');
 
   const byId = {};
   loadProducts_().forEach(p => { byId[p.id] = p; });
@@ -126,12 +139,12 @@ function placeOrder(payload) {
   const order = [];
   req.forEach(it => {
     const p = byId[String(it && it.id)];
-    if (!p || p.stock <= 0) throw new Error('มีเมนูที่หมดแล้วในตะกร้า กรุณาลบออกแล้วสั่งใหม่');
+    if (!p || p.stock <= 0) fail('SOLD_OUT');
     const qty = Math.floor(Number(it.qty));
-    if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) throw new Error('จำนวนของ "' + p.name + '" ไม่ถูกต้อง');
+    if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) fail('QTY', pname_(p, lang));
     let sweet = String(it.sweet == null ? '' : it.sweet).replace('%', '').trim();
     if (p.sweetness.length) {
-      if (p.sweetness.indexOf(sweet) < 0) throw new Error('กรุณาเลือกระดับความหวานของ "' + p.name + '"');
+      if (p.sweetness.indexOf(sweet) < 0) fail('SWEET', pname_(p, lang));
     } else {
       sweet = '';
     }
@@ -144,7 +157,7 @@ function placeOrder(payload) {
   const items = order.map(k => {
     const m = merged[k];
     qtyById[m.p.id] = (qtyById[m.p.id] || 0) + m.qty;
-    if (qtyById[m.p.id] > m.p.stock) throw new Error('"' + m.p.name + '" เหลือเพียง ' + m.p.stock + ' ' + (m.p.unit || 'ชิ้น'));
+    if (qtyById[m.p.id] > m.p.stock) fail('STOCK', pname_(m.p, lang), m.p.stock);
     const c = calcLine_(m.p.price, m.qty, s.budget);
     return { id: m.p.id, name: m.p.name, unit: m.p.unit, sweet: m.sweet, qty: m.qty, price: m.p.price,
       subtotal: c.subtotal, company: c.company, extra: c.extra };
@@ -163,7 +176,7 @@ function placeOrder(payload) {
     const id = fmt_(now, 'yyMMdd') + '-' + ('00' + queue).slice(-3);
     sh.appendRow([now, day, queue, safe_(name), phone ? "'" + phone : '', safe_(note), text,
       totals.qty, totals.total, totals.company, totals.extra, STATUS.NEW,
-      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id]);
+      totals.extra > 0 ? PAY.UNPAID : PAY.NONE, JSON.stringify(items), id, lang]);
     SpreadsheetApp.flush();
     return { id: id, queue: queue, budget: s.budget, items: items,
       qty: totals.qty, total: totals.total, company: totals.company, extra: totals.extra };
@@ -173,11 +186,12 @@ function placeOrder(payload) {
 }
 
 /** ลูกค้าเช็คสถานะออเดอร์ของตัวเองจากรหัสออเดอร์ */
-function getOrderStatus(id) {
+function getOrderStatus(id, lang) {
+  lang = LANGS.indexOf(lang) >= 0 ? lang : 'th';
   id = String(id || '').trim();
-  if (!/^\d{6}-\d{3,}$/.test(id)) throw new Error('รหัสออเดอร์ไม่ถูกต้อง');
+  if (!/^\d{6}-\d{3,}$/.test(id)) fail_(lang, 'BAD_ID');
   const row = findOrderRow_(id);
-  if (!row) throw new Error('ไม่พบออเดอร์นี้');
+  if (!row) fail_(lang, 'NOT_FOUND');
   const v = orderSheet_().getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
   return { id: id, queue: v[C.QUEUE - 1], status: v[C.STATUS - 1], pay: v[C.PAY - 1],
     extra: num_(v[C.EXTRA - 1]), queueAhead: countAhead_(v[C.DAY - 1], v[C.QUEUE - 1]) };
@@ -187,10 +201,9 @@ function getOrderStatus(id) {
 
 function adminLogin(pin) {
   const s = readSettings_();
-  if (!s.adminPin) throw new Error('ยังไม่ได้ตั้งรหัสผ่านแอดมิน — ใส่ในชีต setting แถว 7 คอลัมน์ B');
   if (String(pin || '').trim() !== s.adminPin) {
     Utilities.sleep(1500);
-    throw new Error('รหัสผ่านไม่ถูกต้อง');
+    throw new Error('รหัสเข้า Admin ไม่ถูกต้อง');
   }
   const token = Utilities.getUuid();
   CacheService.getScriptCache().put('adm_' + token, '1', ADMIN_SESSION_SEC);
@@ -243,6 +256,12 @@ function adminSaveSettings(token, data) {
   return publicSettings_();
 }
 
+/** แปลชื่อเมนู/หมวดหมู่ที่ยังว่างเป็น EN / JA (จากหน้าแอดมิน) */
+function adminTranslateMenu(token) {
+  requireAdmin_(token);
+  return translateMenu_();
+}
+
 /** รายงานเป็น HTML (ใช้สั่งพิมพ์ / บันทึกเป็น PDF จากเบราว์เซอร์) */
 function adminReportHtml(token, from, to) {
   requireAdmin_(token);
@@ -288,7 +307,7 @@ function readSettings_() {
     notice: v(S_ROW.notice),
     logo: imageUrl_(v(S_ROW.logo)),
     budget: budget > 0 ? budget : 0,
-    adminPin: v(S_ROW.adminPin),
+    adminPin: v(S_ROW.adminPin) || DEFAULT_ADMIN_PASSWORD,
     shopOpen: !(open === 'ปิด' || open === 'false' || open === '0' || open === 'close')
   };
 }
@@ -296,6 +315,7 @@ function readSettings_() {
 function publicSettings_() {
   const s = readSettings_();
   delete s.adminPin;
+  s.noticeI18n = { en: translateCached_(s.notice, 'en'), ja: translateCached_(s.notice, 'ja') };
   return s;
 }
 
@@ -303,19 +323,21 @@ function requireAdmin_(token) {
   if (!token || !CacheService.getScriptCache().get('adm_' + token)) throw new Error('SESSION_EXPIRED');
 }
 
+// คอลัมน์ชีต "หมวดหมู่สินค้า": A id | B ชื่อ (ไทย) | C ชื่อ (EN) | D ชื่อ (JA)
 function loadCategories_() {
   const sh = ss_().getSheetByName(SH.CATEGORY);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues()
-    .map(r => String(r[1]).trim())
-    .filter(n => n && n !== 'แสดงสินค้าทั้งหมด');
+  return readRows_(sh, 4)
+    .map(r => ({ name: String(r[1]).trim(), en: String(r[2] || '').trim(), ja: String(r[3] || '').trim() }))
+    .filter(c => c.name && c.name !== 'แสดงสินค้าทั้งหมด');
 }
 
 // คอลัมน์ชีต "รายการสินค้า": A id | B ชื่อ | C ราคา | D หน่วย | E stock | F รูป | G คำอธิบาย | H หมวดหมู่ | I ระดับความหวาน
+//                            J ชื่อ (EN) | K ชื่อ (JA) | L คำอธิบาย (EN) | M คำอธิบาย (JA)   ← ว่างได้ จะแสดงภาษาไทยแทน
 function loadProducts_() {
   const sh = ss_().getSheetByName(SH.PRODUCT);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues()
+  return readRows_(sh, 13)
     .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
     .map(r => ({
       id: String(r[0]).trim(),
@@ -327,8 +349,116 @@ function loadProducts_() {
       desc: String(r[6] || '').trim(),
       category: String(r[7] || '').trim(),
       sweetness: String(r[8] == null ? '' : r[8]).split(',')
-        .map(x => x.replace('%', '').trim()).filter(x => x !== '')
+        .map(x => x.replace('%', '').trim()).filter(x => x !== ''),
+      i18n: {
+        en: { name: String(r[9] || '').trim(), desc: String(r[11] || '').trim() },
+        ja: { name: String(r[10] || '').trim(), desc: String(r[12] || '').trim() }
+      }
     }));
+}
+
+/** อ่านแถวข้อมูล (ตั้งแต่แถว 2) n คอลัมน์ — ถ้าชีตมีคอลัมน์น้อยกว่าจะเติมช่องว่างให้ */
+function readRows_(sh, n) {
+  const cols = Math.min(n, sh.getMaxColumns());
+  return sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues()
+    .map(r => { while (r.length < n) r.push(''); return r; });
+}
+
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  หลายภาษา  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+const MSG = {
+  CLOSED:    { th: 'ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว', en: 'The shop is not taking orders right now.', ja: 'ただいま注文の受付を停止しています。' },
+  NAME:      { th: 'กรุณาใส่ชื่อผู้สั่ง', en: 'Please enter your name.', ja: 'お名前を入力してください。' },
+  EMPTY:     { th: 'ยังไม่มีสินค้าในตะกร้า', en: 'Your cart is empty.', ja: 'カートが空です。' },
+  TOO_MANY:  { th: 'รายการในตะกร้ามากเกินไป', en: 'Too many items in the cart.', ja: 'カートの商品が多すぎます。' },
+  SOLD_OUT:  { th: 'มีเมนูที่หมดแล้วในตะกร้า กรุณาลบออกแล้วสั่งใหม่', en: 'An item in your cart is sold out. Please remove it and try again.', ja: 'カート内に売り切れの商品があります。削除してから再度ご注文ください。' },
+  QTY:       { th: 'จำนวนของ "{0}" ไม่ถูกต้อง', en: 'Invalid quantity for "{0}".', ja: '「{0}」の数量が正しくありません。' },
+  SWEET:     { th: 'กรุณาเลือกระดับความหวานของ "{0}"', en: 'Please choose a sweetness level for "{0}".', ja: '「{0}」の甘さを選んでください。' },
+  STOCK:     { th: '"{0}" เหลือเพียง {1}', en: 'Only {1} left of "{0}".', ja: '「{0}」は残り{1}点です。' },
+  BAD_ID:    { th: 'รหัสออเดอร์ไม่ถูกต้อง', en: 'Invalid order number.', ja: '注文番号が正しくありません。' },
+  NOT_FOUND: { th: 'ไม่พบออเดอร์นี้', en: 'Order not found.', ja: '注文が見つかりません。' }
+};
+
+/** โยน error ตามภาษาของลูกค้า รูปแบบ "CODE|ข้อความ" (หน้าเว็บตัด CODE ออกก่อนแสดง) */
+function fail_(lang, code, a, b, c) {
+  const m = (MSG[code] && (MSG[code][lang] || MSG[code].th)) || code;
+  throw new Error(code + '|' + m.replace('{0}', a).replace('{1}', b).replace('{2}', c));
+}
+
+function pname_(p, lang) {
+  return (p.i18n && p.i18n[lang] && p.i18n[lang].name) || p.name;
+}
+
+function translate_(text, to) {
+  text = String(text || '').trim();
+  if (!text) return '';
+  try { return LanguageApp.translate(text, 'th', to); } catch (e) { return ''; }
+}
+
+/** แปลข้อความประกาศ (เก็บแคช 6 ชม. ไม่ต้องแปลซ้ำทุกครั้งที่เปิดหน้าเว็บ) */
+function translateCached_(text, to) {
+  text = String(text || '').trim();
+  if (!text) return '';
+  const cache = CacheService.getScriptCache();
+  const key = 'tr_' + to + '_' + text.slice(0, 200);
+  const hit = cache.get(key);
+  if (hit != null) return hit;
+  const v = translate_(text, to);
+  cache.put(key, v, 21600);
+  return v;
+}
+
+function ensureI18nHeaders_() {
+  const ps = ss_().getSheetByName(SH.PRODUCT);
+  if (ps) {
+    if (ps.getMaxColumns() < 13) ps.insertColumnsAfter(ps.getMaxColumns(), 13 - ps.getMaxColumns());
+    const h = ps.getRange(1, 10, 1, 4).getValues()[0];
+    const labels = ['ชื่อ (EN)', 'ชื่อ (JA)', 'คำอธิบาย (EN)', 'คำอธิบาย (JA)'];
+    ps.getRange(1, 10, 1, 4).setValues([h.map((x, i) => x || labels[i])]);
+  }
+  const cs = ss_().getSheetByName(SH.CATEGORY);
+  if (cs) {
+    if (cs.getMaxColumns() < 4) cs.insertColumnsAfter(cs.getMaxColumns(), 4 - cs.getMaxColumns());
+    const h = cs.getRange(1, 3, 1, 2).getValues()[0];
+    cs.getRange(1, 3, 1, 2).setValues([[h[0] || 'ชื่อ (EN)', h[1] || 'ชื่อ (JA)']]);
+  }
+}
+
+/** เติมคำแปล EN / JA ในช่องที่ยังว่าง (ช่องที่มีคำแปลอยู่แล้วจะไม่ถูกแก้) — คืนจำนวนช่องที่เติม */
+function translateMenu_() {
+  ensureI18nHeaders_();
+  let filled = 0;
+  const fill = (cur, text, to) => {
+    if (String(cur || '').trim() || !String(text || '').trim()) return cur;
+    const v = translate_(text, to);
+    if (v) filled++;
+    return v;
+  };
+  const ps = ss_().getSheetByName(SH.PRODUCT);
+  if (ps && ps.getLastRow() >= 2) {
+    const rows = readRows_(ps, 13);
+    const out = rows.map(r => {
+      const desc = /ความหวาน/.test(String(r[6])) ? '' : r[6];   // คำอธิบายเรื่องความหวานไม่ต้องแปล (หน้าเว็บมีปุ่มเลือกแล้ว)
+      return [fill(r[9], r[1], 'en'), fill(r[10], r[1], 'ja'), fill(r[11], desc, 'en'), fill(r[12], desc, 'ja')];
+    });
+    ps.getRange(2, 10, out.length, 4).setValues(out);
+  }
+  const cs = ss_().getSheetByName(SH.CATEGORY);
+  if (cs && cs.getLastRow() >= 2) {
+    const rows = readRows_(cs, 4);
+    const out = rows.map(r => (String(r[1]).trim() === 'แสดงสินค้าทั้งหมด') ? [r[2], r[3]]
+      : [fill(r[2], r[1], 'en'), fill(r[3], r[1], 'ja')]);
+    cs.getRange(2, 3, out.length, 2).setValues(out);
+  }
+  return filled;
+}
+
+/** เรียกจากเมนู "🛠 ร้านค้า" ในชีต */
+function translateMenu() {
+  const n = translateMenu_();
+  const msg = 'แปลเรียบร้อย ✅ เติมคำแปล ' + n + ' ช่อง\n\nตรวจ/แก้คำแปลได้ที่คอลัมน์ J-M ของชีต "รายการสินค้า" และคอลัมน์ C-D ของชีต "หมวดหมู่สินค้า"';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (err) { console.log(msg); }
+  return n;
 }
 
 /** แปลงลิงก์รูปจาก Google Drive ให้แสดงบนเว็บได้ */
@@ -427,7 +557,8 @@ function readOrders_(from, to) {
       queue: num_(r[C.QUEUE - 1]), name: String(r[C.NAME - 1]), phone: String(r[C.PHONE - 1]),
       note: String(r[C.NOTE - 1]), items: items, qty: num_(r[C.QTY - 1]),
       total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
-      status: String(r[C.STATUS - 1]) || STATUS.NEW, pay: String(r[C.PAY - 1]) || PAY.NONE
+      status: String(r[C.STATUS - 1]) || STATUS.NEW, pay: String(r[C.PAY - 1]) || PAY.NONE,
+      lang: String(r[C.LANG - 1] || 'th')
     });
   });
   out.sort((a, b) => a.day === b.day ? a.queue - b.queue : (a.day < b.day ? -1 : 1));

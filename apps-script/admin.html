@@ -15,7 +15,10 @@
     .login-card img { height: 56px; margin: 0 auto 10px; border-radius: 12px; }
     .login-card h1 { font-size: 20px; margin: 0 0 4px; }
     .login-card p { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
-    .login-card .input { text-align: center; font-size: 22px; letter-spacing: 6px; height: 52px; }
+    .login-card .pw { position: relative; text-align: left; }
+    .login-card .pw .input { height: 48px; padding-right: 46px; font-size: 16px; }
+    .login-card .pw .eye { position: absolute; right: 6px; bottom: 6px; width: 36px; height: 36px; border: 0; background: none; color: var(--muted); }
+    .langtag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #e7eefb; color: #2b5cb8; margin-left: 6px; vertical-align: 2px; }
 
     /* ── Topbar ── */
     .abar { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 50; }
@@ -120,8 +123,10 @@
       <? if (cfg.logo) { ?><img src="<?= cfg.logo ?>" alt=""><? } ?>
       <h1><?= cfg.shopName ?></h1>
       <p>เข้าสู่ระบบผู้ดูแล</p>
-      <label class="sr-only" for="pin">รหัสผ่าน</label>
-      <input class="input" id="pin" type="password" autocomplete="current-password" placeholder="••••" required>
+      <label class="field pw"><span><i class="fa-solid fa-key"></i> รหัสเข้า Admin</span>
+        <input class="input" id="pin" type="password" autocomplete="current-password" placeholder="กรอกรหัสเข้า Admin" required>
+        <button class="eye" id="btnEye" type="button" aria-label="แสดงรหัส"><i class="fa-solid fa-eye"></i></button>
+      </label>
       <button class="btn btn-block" id="btnLogin" type="submit" style="margin-top:14px;height:46px"><i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ</button>
       <p style="margin:14px 0 0"><a href="<?= appUrl ?>" style="color:var(--muted)"><i class="fa-solid fa-arrow-left"></i> กลับหน้าร้าน</a></p>
     </form>
@@ -199,7 +204,12 @@
             <label class="field"><span>ข้อความประกาศหน้าร้าน</span>
               <input class="input" id="sNotice" maxlength="200" placeholder="เช่น สั่งได้ถึง 10:30 น. รับที่ชั้น 2"></label>
             <button class="btn" id="btnSave" type="submit"><i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
-            <p class="hint" style="margin-top:16px"><i class="fa-solid fa-circle-info"></i> ชื่อร้าน โลโก้ เบอร์โทร และรหัสผ่านแอดมิน แก้ไขได้ที่ชีต <b>setting</b> · เมนู/ราคา/ความหวาน แก้ที่ชีต <b>รายการสินค้า</b></p>
+            <div class="switch" style="margin-top:18px;display:block">
+              <b><i class="fa-solid fa-language"></i> เมนูหลายภาษา (ไทย / English / 日本語)</b>
+              <p style="margin:4px 0 10px;font-size:13px;color:var(--muted)">แปลชื่อเมนูและหมวดหมู่ที่ยังไม่มีคำแปลเป็นภาษาอังกฤษและญี่ปุ่นอัตโนมัติ (คำแปลที่แก้ไว้แล้วจะไม่ถูกเขียนทับ)</p>
+              <button class="btn btn-soft btn-sm" id="btnTranslate" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> แปลเมนูอัตโนมัติ</button>
+            </div>
+            <p class="hint" style="margin-top:16px"><i class="fa-solid fa-circle-info"></i> ชื่อร้าน โลโก้ เบอร์โทร และ<b>รหัสเข้า Admin</b> แก้ไขได้ที่ชีต <b>setting</b> (แถว 7) · เมนู/ราคา/ความหวาน/คำแปล แก้ที่ชีต <b>รายการสินค้า</b> (คำแปลอยู่คอลัมน์ J-M)</p>
           </form>
         </div>
       </section>
@@ -356,7 +366,7 @@
         var payPill = o.extra > 0 ? (o.pay === 'จ่ายแล้ว' ? '<span class="pill pill-ok">จ่ายแล้ว</span>' : '<span class="pill pill-warn">ยังไม่จ่าย</span>') : '';
         return '<article class="oc ' + cls + '" data-id="' + esc(o.id) + '">' +
           '<div class="h"><div class="q">#' + o.queue + '<small>' + (multi ? esc(o.day.slice(8) + '/' + o.day.slice(5, 7)) + ' ' : '') + esc(o.time) + '</small></div>' +
-          '<div class="who"><b>' + esc(o.name) + '</b><small>' + (o.phone ? '<i class="fa-solid fa-phone"></i> ' + esc(o.phone) : esc(o.id)) + '</small></div>' +
+          '<div class="who"><b>' + esc(o.name) + (o.lang && o.lang !== 'th' ? '<span class="langtag">' + (o.lang === 'ja' ? '日本語' : 'EN') + '</span>' : '') + '</b><small>' + (o.phone ? '<i class="fa-solid fa-phone"></i> ' + esc(o.phone) : esc(o.id)) + '</small></div>' +
           '<span class="pill ' + (o.status === 'รอทำ' ? 'pill-warn' : o.status === 'เสร็จแล้ว' ? 'pill-ok' : '') + '">' + esc(o.status) + '</span></div>' +
           '<ul>' + items + '</ul>' +
           (o.note ? '<div class="note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
@@ -469,6 +479,22 @@
       run('adminReportHtml', A.token, $('dFrom').value, $('dTo').value).then(function (html) {
         w.document.open(); w.document.write(html); w.document.close();
       }).catch(function (e) { w.close(); toast(errMsg(e), true); });
+    });
+
+    $('btnEye').addEventListener('click', function () {
+      var i = $('pin'), show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      this.innerHTML = '<i class="fa-solid fa-eye' + (show ? '-slash' : '') + '"></i>';
+    });
+
+    $('btnTranslate').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      Swal.fire({ title: 'กำลังแปลเมนู…', text: 'อาจใช้เวลาสักครู่ถ้ามีเมนูเยอะ', allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+      run('adminTranslateMenu', A.token).then(function (n) {
+        Swal.fire({ icon: 'success', title: n ? 'เติมคำแปล ' + n + ' ช่องแล้ว' : 'ทุกเมนูมีคำแปลครบแล้ว',
+          text: 'ตรวจหรือแก้คำแปลได้ที่ชีต "รายการสินค้า" คอลัมน์ J-M และ "หมวดหมู่สินค้า" คอลัมน์ C-D', confirmButtonText: 'ตกลง' });
+      }).catch(function (e) { Swal.fire({ icon: 'error', title: 'แปลไม่สำเร็จ', text: errMsg(e) }); })
+        .then(function () { b.disabled = false; });
     });
 
     // ── เริ่มต้น ──

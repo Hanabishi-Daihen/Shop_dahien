@@ -31,7 +31,7 @@
       myOrders: 'ออเดอร์ของฉัน', myOrdersHint: 'ออเดอร์ที่สั่งจากเครื่องนี้', myOrdersEmpty: 'ยังไม่มีออเดอร์ที่สั่งจากเครื่องนี้',
       refresh: 'รีเฟรช', reorder: 'สั่งอีกครั้ง', reordered: 'เพิ่มรายการเดิมลงตะกร้าแล้ว', reorderSome: 'บางเมนูหมดแล้ว เพิ่มเฉพาะที่ยังมี',
       reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…',
-      cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
+      staffNote: 'หมายเหตุจากร้าน:', cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
       cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ',
       orders: 'ออเดอร์', tabMine: 'ของฉัน', tabAll: 'ภาพรวม', rgWeek: 'สัปดาห์นี้', rgToday: 'วันนี้',
       ovMenuWeek: 'สรุปเมนูสัปดาห์นี้', ovListWeek: 'ออเดอร์ทั้งหมดสัปดาห์นี้', ovEmptyWeek: 'สัปดาห์นี้ยังไม่มีออเดอร์', ovOrders: 'ออเดอร์', ovCups: 'แก้ว', ovPending: 'รอทำ', ovDone: 'เสร็จแล้ว',
@@ -65,7 +65,7 @@
       myOrders: 'My orders', myOrdersHint: 'Orders placed from this device', myOrdersEmpty: 'No orders from this device yet',
       refresh: 'Refresh', reorder: 'Order again', reordered: 'Added the same items to your cart', reorderSome: 'Some items are sold out — added the rest',
       reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…',
-      cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
+      staffNote: 'Note from the shop:', cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
       cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel',
       orders: 'Orders', tabMine: 'Mine', tabAll: 'Overview', rgWeek: 'This week', rgToday: 'Today',
       ovMenuWeek: 'This week\'s menu summary', ovListWeek: 'All orders this week', ovEmptyWeek: 'No orders yet this week', ovOrders: 'Orders', ovCups: 'Cups', ovPending: 'Waiting', ovDone: 'Ready',
@@ -99,7 +99,7 @@
       myOrders: '注文履歴', myOrdersHint: 'この端末からのご注文', myOrdersEmpty: 'この端末からの注文はまだありません',
       refresh: '更新', reorder: 'もう一度注文', reordered: '同じ商品をカートに追加しました', reorderSome: '一部の商品は売り切れのため、残りを追加しました',
       reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…',
-      cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
+      staffNote: 'お店からのお知らせ：', cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
       cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした',
       orders: '注文', tabMine: '自分の注文', tabAll: '全体', rgWeek: '今週', rgToday: '今日',
       ovMenuWeek: '今週のメニュー集計', ovListWeek: '今週の注文一覧', ovEmptyWeek: '今週の注文はまだありません', ovOrders: '注文', ovCups: '杯', ovPending: '準備待ち', ovDone: '完成',
@@ -257,7 +257,7 @@
     clearTimeout(toastTimer); $('toast').className = 'toast';
     applyStatic(); renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyBtn();
     if ($('drawer').classList.contains('show')) renderDrawer();
-    if ($('ordersDrawer').classList.contains('show')) { renderMyOrders(); renderOverview(); }
+    if ($('ordersDrawer').classList.contains('show')) { renderMyOrders(); renderOverview(); if (S.tab === 'mine') loadMyOrders(); }
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 แบนเนอร์ / ร้านปิด ▰▱▰▱▰▱▰▱▰▱
@@ -563,6 +563,7 @@
         '<div class="mo-s">' + statusPill(o.status) + '<small>' + esc(sub) + '</small></div></div>' +
         '<ul>' + items + '</ul>' +
         (o.note ? '<div class="mo-note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
+        (o.staffNote ? '<div class="mo-snote"><i class="fa-solid fa-store"></i> <b>' + esc(t('staffNote')) + '</b> ' + esc(o.staffNote) + '</div>' : '') +
         '<div class="mo-f"><span><b>' + esc(t('orderTotal', { m: money(o.total) })) + '</b></span>' + payLine + '</div>' +
         '<div class="mo-a">' +
         (k === 'st_new' && o.pay !== 'จ่ายแล้ว'
@@ -640,7 +641,7 @@
   function loadMyOrders() {
     if (!S.my.length) { S.myOrders = []; renderMyOrders(); return Promise.resolve(); }
     S.myLoading = true;
-    return run('getMyOrders', S.my.map(function (x) { return { id: x.id, key: x.key }; })).then(function (r) {
+    return run('getMyOrders', S.my.map(function (x) { return { id: x.id, key: x.key }; }), S.lang).then(function (r) {
       // ออเดอร์ที่แอดมินลบไปแล้ว (หรือหาไม่เจอ) เอาออกจากรายการในเครื่อง
       if (r.missing && r.missing.length) {
         S.my = S.my.filter(function (x) { return r.missing.indexOf(x.id) < 0; });

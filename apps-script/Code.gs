@@ -38,9 +38,9 @@ const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่
 
 const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
   'รายการ', 'จำนวน', 'ยอดรวม', 'บริษัทจ่าย', 'ผู้สั่งจ่าย (ส่วนต่าง)', 'สถานะ', 'ชำระส่วนต่าง',
-  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา', 'คีย์ลูกค้า', 'อุปกรณ์'];
+  'ข้อมูลรายการ (JSON)', 'รหัสออเดอร์', 'ภาษา', 'คีย์ลูกค้า', 'อุปกรณ์', 'หมายเหตุร้าน'];
 const C = { TS: 1, DAY: 2, QUEUE: 3, NAME: 4, PHONE: 5, NOTE: 6, TEXT: 7, QTY: 8, TOTAL: 9,
-  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16, KEY: 17, DEVICE: 18 };
+  COMPANY: 10, EXTRA: 11, STATUS: 12, PAY: 13, ITEMS: 14, ID: 15, LANG: 16, KEY: 17, DEVICE: 18, STAFF_NOTE: 19 };
 const MY_ORDERS_MAX = 30;
 
 const MAX_QTY_PER_LINE = 20;
@@ -94,7 +94,7 @@ function setup() {
     sh.setColumnWidth(C.TEXT, 320);
     sh.setColumnWidth(C.ITEMS, 120);
   } else {
-    [C.LANG, C.KEY, C.DEVICE].forEach(col => {
+    [C.LANG, C.KEY, C.DEVICE, C.STAFF_NOTE].forEach(col => {
       if (sh.getRange(1, col).getValue() === '') sh.getRange(1, col).setValue(ORDER_HEADERS[col - 1]).setFontWeight('bold');
     });
   }
@@ -199,7 +199,8 @@ function placeOrder(payload) {
  * ลูกค้าดูรายการที่ตัวเองสั่ง — refs = [{ id, key }] ที่เบราว์เซอร์เก็บไว้ตอนสั่ง
  * ต้องมีคีย์ลับตรงกันเท่านั้น (เดารหัสออเดอร์ของคนอื่นแล้วดูไม่ได้)
  */
-function getMyOrders(refs) {
+function getMyOrders(refs, lang) {
+  lang = LANGS.indexOf(lang) >= 0 ? lang : 'th';
   const want = {};
   (Array.isArray(refs) ? refs : []).slice(0, MY_ORDERS_MAX).forEach(r => {
     const id = String(r && r.id || '').trim(), key = String(r && r.key || '').trim();
@@ -233,6 +234,7 @@ function getMyOrders(refs) {
     orders.push({
       id: id, day: day, time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '', queue: queue, status: status,
       pay: String(r[C.PAY - 1]) || PAY.NONE, note: String(r[C.NOTE - 1] || ''),
+      staffNote: staffNoteFor_(r[C.STAFF_NOTE - 1], lang),
       qty: num_(r[C.QTY - 1]), total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
       items: items.map(it => ({ id: it.id, name: it.name, sweet: it.sweet, qty: it.qty, subtotal: it.subtotal, extra: it.extra })),
       queueAhead: status === STATUS.NEW ? (pendingByDay[day] || []).filter(q => q < queue).length : 0
@@ -409,6 +411,27 @@ function adminSaveSettings(token, data) {
     st.getRange(S_ROW.overview, 2).setValue(data.showOverview ? 'เปิด' : 'ปิด');
   }
   return publicSettings_();
+}
+
+/**
+ * หมายเหตุร้าน (แยกจากหมายเหตุของลูกค้า) — เช่น "วัตถุดิบหมด เปลี่ยนเป็นลาเต้เย็น" · ส่งข้อความว่างเพื่อลบ
+ * ลูกค้าเห็นข้อความนี้ในหน้า "ออเดอร์ของฉัน" และแสดงในรายงาน PDF
+ */
+function adminSetStaffNote(token, id, text) {
+  requireAdmin_(token);
+  text = clean_(text, 300);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const row = findOrderRow_(id);
+    if (!row) throw new Error('ไม่พบออเดอร์ ' + id);
+    const sh = orderSheet_();
+    if (sh.getRange(1, C.STAFF_NOTE).getValue() === '') sh.getRange(1, C.STAFF_NOTE).setValue(ORDER_HEADERS[C.STAFF_NOTE - 1]).setFontWeight('bold');
+    sh.getRange(row, C.STAFF_NOTE).setValue(safe_(text));
+    return { id: id, staffNote: text };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -726,6 +749,14 @@ function fail_(lang, code, a, b, c) {
   throw new Error(code + '|' + m.replace('{0}', a).replace('{1}', b).replace('{2}', c));
 }
 
+/** หมายเหตุร้านสำหรับลูกค้า: ภาษาไทยตามที่พิมพ์ / ภาษาอื่นแปลอัตโนมัติ (ต่อท้ายต้นฉบับไว้ด้วย) */
+function staffNoteFor_(v, lang) {
+  const th = String(v || '').trim();
+  if (!th || lang === 'th') return th;
+  const tr = translateCached_(th, lang);
+  return tr && tr !== th ? tr + ' (' + th + ')' : th;
+}
+
 function pname_(p, lang) {
   return (p.i18n && p.i18n[lang] && p.i18n[lang].name) || p.name;
 }
@@ -1020,7 +1051,7 @@ function readOrders_(from, to) {
       note: String(r[C.NOTE - 1]), items: items, qty: num_(r[C.QTY - 1]),
       total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
       status: String(r[C.STATUS - 1]) || STATUS.NEW, pay: String(r[C.PAY - 1]) || PAY.NONE,
-      lang: String(r[C.LANG - 1] || 'th')
+      lang: String(r[C.LANG - 1] || 'th'), staffNote: String(r[C.STAFF_NOTE - 1] || '')
     });
   });
   out.sort((a, b) => a.day === b.day ? a.queue - b.queue : (a.day < b.day ? -1 : 1));
@@ -1088,6 +1119,7 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
       '<td class="c">' + esc_(o.time) + '</td>' +
       '<td>' + esc_(o.name) + (o.note ? '<div class="note">' + esc_(o.note) + '</div>' : '') + '</td>' +
       '<td>' + items + '</td>' +
+      '<td class="snote">' + (o.staffNote ? esc_(o.staffNote) : '') + '</td>' +
       '<td class="r">' + money_(o.total) + '</td>' +
       (hasBudget ? '<td class="r">' + money_(o.company) + '</td>' : '') +
       '<td class="r b">' + (o.extra > 0 ? money_(o.extra) : '-') + '</td>' +
@@ -1116,7 +1148,7 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
     'table.t td{border-bottom:1px solid #ddd;padding:5px 6px;vertical-align:top}' +
     'table.t tfoot td{border-top:2px solid #2f6b4f;font-weight:700;background:#f3f7f5}' +
     '.c,table.t th.c{text-align:center}.r,table.t th.r{text-align:right}.b{font-weight:700}.sw{color:#a0602a;font-size:11px}' +
-    '.note{color:#777;font-size:11px}.cancel td{color:#aaa;text-decoration:line-through}' +
+    '.note{color:#777;font-size:11px}.snote{color:#b45309;font-size:11px;max-width:160px}.cancel td{color:#aaa;text-decoration:line-through}' +
     '.stats{width:100%;border-collapse:separate;border-spacing:6px;margin:10px -6px 0}' +
     '.stats td{border:1px solid #d9e4de;border-radius:6px;padding:6px 8px;background:#f7faf8}' +
     '.sl{color:#666;font-size:11px}.sv{font-size:16px;font-weight:700}' +
@@ -1134,10 +1166,10 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
     stat('ยังไม่ได้รับ', money_(sum.extraUnpaid)) + '</tr></table>' +
 
     '<h2>รายการออเดอร์</h2><table class="t"><thead><tr><th class="c">คิว</th><th class="c">เวลา</th><th>ผู้สั่ง</th>' +
-    '<th>เมนู / ความหวาน / จำนวน</th><th class="r">ยอดรวม</th>' + (hasBudget ? '<th class="r">บริษัทจ่าย</th>' : '') +
+    '<th>เมนู / ความหวาน / จำนวน</th><th>หมายเหตุร้าน</th><th class="r">ยอดรวม</th>' + (hasBudget ? '<th class="r">บริษัทจ่าย</th>' : '') +
     '<th class="r">ส่วนต่าง</th><th class="c">ชำระ</th></tr></thead><tbody>' +
-    (orderRows || '<tr><td colspan="8" class="c muted">ไม่มีออเดอร์</td></tr>') + '</tbody>' +
-    '<tfoot><tr><td colspan="4" class="r">รวม (ไม่นับที่ยกเลิก)</td><td class="r">' + money_(sum.total) + '</td>' +
+    (orderRows || '<tr><td colspan="9" class="c muted">ไม่มีออเดอร์</td></tr>') + '</tbody>' +
+    '<tfoot><tr><td colspan="5" class="r">รวม (ไม่นับที่ยกเลิก)</td><td class="r">' + money_(sum.total) + '</td>' +
     (hasBudget ? '<td class="r">' + money_(sum.company) + '</td>' : '') + '<td class="r">' + money_(sum.extra) + '</td><td></td></tr></tfoot></table>' +
 
     '<h2>สรุปเมนูตามระดับความหวาน</h2><table class="t"><thead><tr><th>เมนู</th><th class="c">ความหวาน</th>' +

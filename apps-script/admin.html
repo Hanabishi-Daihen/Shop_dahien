@@ -83,6 +83,9 @@
     .oc ul { list-style: none; margin: 0; padding: 0; border-top: 1px dashed var(--line); padding-top: 8px; }
     .oc li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: 14.5px; }
     .oc li .sw { color: #a0602a; font-size: 12.5px; font-weight: 600; }
+    .oc .snote { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #9a3412; }
+    .snote-tpl { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 0; }
+    .snote-tpl button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
     .oc .note { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #6b615a; }
     .oc .money { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; border-top: 1px dashed var(--line); padding-top: 8px; gap: 6px; flex-wrap: wrap; }
     .oc .money b { font-size: 15px; }
@@ -420,7 +423,7 @@
         if (A.filter === 'unpaid') { if (!(o.extra > 0 && o.pay !== 'จ่ายแล้ว' && o.status !== 'ยกเลิก')) return false; }
         else if (A.filter !== 'all' && o.status !== A.filter) return false;
         if (q) {
-          var hay = (o.name + ' ' + o.note + ' ' + o.items.map(function (i) { return i.name; }).join(' ')).toLowerCase();
+          var hay = (o.name + ' ' + o.note + ' ' + (o.staffNote || '') + ' ' + o.items.map(function (i) { return i.name; }).join(' ')).toLowerCase();
           if (hay.indexOf(q) < 0) return false;
         }
         return true;
@@ -463,9 +466,11 @@
           '<span class="pill ' + (o.status === 'รอทำ' ? 'pill-warn' : o.status === 'เสร็จแล้ว' ? 'pill-ok' : '') + '">' + esc(o.status) + '</span></div>' +
           '<ul>' + items + '</ul>' +
           (o.note ? '<div class="note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
+          (o.staffNote ? '<div class="snote"><i class="fa-solid fa-store"></i> <b>หมายเหตุร้าน:</b> ' + esc(o.staffNote) + '</div>' : '') +
           '<div class="money"><span>รวม <b>' + baht(o.total) + '</b>' + (CFG.budget > 0 ? ' · บริษัท ' + baht(o.company) : '') + '</span>' +
           (o.extra > 0 ? '<span>ส่วนต่าง <b style="color:#a0602a">' + baht(o.extra) + '</b> ' + payPill + '</span>' : (CFG.budget > 0 ? '<span class="pill pill-ok">ในงบ</span>' : '')) + '</div>' +
-          '<div class="ft">' + stBtn + payBtn + '</div></article>';
+          '<div class="ft">' + stBtn + payBtn +
+          '<button class="btn btn-ghost btn-sm" data-a="snote" type="button" style="flex:none" title="หมายเหตุร้าน" aria-label="หมายเหตุร้าน"><i class="fa-solid fa-pen-to-square"></i></button></div></article>';
       }).join('');
     }
 
@@ -562,6 +567,7 @@
         }).catch(function (err) { toast(errMsg(err), true); })
           .then(function () { delete A.busy[id]; renderOrders(); });
       };
+      if (field === 'snote') return editStaffNote(o);
       if (field === 'delete') {
         return confirmDelete([id], 'ลบออเดอร์คิว #' + (o ? o.queue : '') + ' (' + (o ? o.name : '') + ')?');
       }
@@ -570,6 +576,38 @@
           .then(function (r) { if (r.isConfirmed) go(); });
       } else go();
     });
+
+    // ── หมายเหตุร้าน ──
+    function editStaffNote(o) {
+      if (!o) return;
+      var menu = o.items.map(function (it) { return it.name; }).join(', ');
+      var tpls = ['วัตถุดิบหมด เปลี่ยนเป็น ', 'เมนูนี้หมดวันนี้ เปลี่ยนเป็น ', 'ลูกค้าขอเปลี่ยนเป็น ', 'ทำเป็นแก้วร้อนแทน', 'ปรับความหวานเป็น '];
+      Swal.fire({
+        title: 'หมายเหตุร้าน · คิว #' + o.queue,
+        html: '<div style="font-size:13px;color:#8a7f76;margin-bottom:6px">' + esc(o.name) + ' — ' + esc(menu) + '</div>' +
+          '<div class="snote-tpl">' + tpls.map(function (x) { return '<button type="button" data-tpl="' + esc(x) + '">' + esc(x.trim()) + (/ $/.test(x) ? '…' : '') + '</button>'; }).join('') + '</div>',
+        input: 'textarea', inputValue: o.staffNote || '', inputPlaceholder: 'เช่น วัตถุดิบหมด เปลี่ยนเป็นลาเต้เย็น หวาน 50%',
+        inputAttributes: { maxlength: 300 },
+        showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก',
+        showDenyButton: !!o.staffNote, denyButtonText: 'ลบหมายเหตุ',
+        didOpen: function (pop) {
+          pop.querySelectorAll('[data-tpl]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var ta = Swal.getInput(); ta.value = b.getAttribute('data-tpl'); ta.focus();
+              ta.setSelectionRange(ta.value.length, ta.value.length);
+            });
+          });
+        }
+      }).then(function (r) {
+        if (!r.isConfirmed && !r.isDenied) return;
+        var text = r.isDenied ? '' : String(r.value || '').trim();
+        A.busy[o.id] = true; renderOrders();
+        run('adminSetStaffNote', A.token, o.id, text).then(function () {
+          o.staffNote = text; toast(text ? 'บันทึกหมายเหตุร้านแล้ว' : 'ลบหมายเหตุร้านแล้ว');
+        }).catch(function (e) { toast(errMsg(e), true); })
+          .then(function () { delete A.busy[o.id]; renderOrders(); });
+      });
+    }
 
     // ── ลบออเดอร์ที่ยกเลิก ──
     function confirmDelete(ids, title) {

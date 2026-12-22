@@ -435,6 +435,86 @@ function adminSetStaffNote(token, id, text) {
 }
 
 /**
+ * เปลี่ยนเมนูในออเดอร์ — items = [{ id, sweet, qty }] คือรายการใหม่ทั้งหมดของออเดอร์
+ * - คำนวณยอดรวม/งบ/ส่วนต่างใหม่ที่ server · เมนูเดิมที่ยังอยู่ในออเดอร์ใช้ราคาเดิม (ถึงจะหมดหรือปรับราคาไปแล้ว)
+ * - ถ้าส่วนต่างเปลี่ยน สถานะจ่ายจะกลับเป็น "ยังไม่จ่าย" และถ้าเคยรับเงินแล้วจะจดยอดที่รับไว้ในหมายเหตุร้าน
+ * - จดเมนูเดิม → เมนูใหม่ ในหมายเหตุร้านให้อัตโนมัติ
+ */
+function adminChangeItems(token, id, req) {
+  requireAdmin_(token);
+  req = Array.isArray(req) ? req : [];
+  if (!req.length) throw new Error('ต้องมีอย่างน้อย 1 รายการ (ถ้าไม่เอาแล้วให้ยกเลิกออเดอร์แทน)');
+  if (req.length > MAX_LINES) throw new Error('รายการมากเกินไป');
+  const s = readSettings_();
+  const byId = {};
+  loadProducts_().forEach(p => { byId[p.id] = p; });
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const row = findOrderRow_(id);
+    if (!row) throw new Error('ไม่พบออเดอร์ ' + id);
+    const sh = orderSheet_();
+    const v = sh.getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
+    if (v[C.STATUS - 1] === STATUS.CANCEL) throw new Error('ออเดอร์นี้ถูกยกเลิกแล้ว เปลี่ยนเมนูไม่ได้');
+    let old = [];
+    try { old = JSON.parse(v[C.ITEMS - 1] || '[]'); } catch (e) { old = []; }
+
+    const merged = {}, items = [], qtyById = {}, oldQty = {};
+    old.forEach(it => { oldQty[it.id] = (oldQty[it.id] || 0) + it.qty; });
+    req.forEach(q => {
+      const pid = String(q && q.id), was = old.filter(it => String(it.id) === pid), p = byId[pid];
+      const base = was[0] || p;
+      if (!base) throw new Error('ไม่พบเมนูที่เลือก กรุณาเลือกใหม่');
+      if (!was.length && p.stock <= 0) throw new Error('"' + p.name + '" หมดแล้ว');
+      const qty = Math.floor(Number(q.qty));
+      if (!(qty >= 1 && qty <= MAX_QTY_PER_LINE)) throw new Error('จำนวนของ "' + base.name + '" ไม่ถูกต้อง');
+      let sweet = String(q.sweet == null ? '' : q.sweet).replace('%', '').trim();
+      const levels = p ? p.sweetness : [];
+      if (!was.some(it => String(it.sweet) === sweet)) {
+        if (levels.length && levels.indexOf(sweet) < 0) throw new Error('กรุณาเลือกระดับความหวานของ "' + base.name + '"');
+        if (!levels.length) sweet = was.length ? String(was[0].sweet) : '';
+      }
+      qtyById[pid] = (qtyById[pid] || 0) + qty;
+      if (p && qtyById[pid] > Math.max(p.stock, oldQty[pid] || 0)) throw new Error('"' + base.name + '" เหลือเพียง ' + p.stock);
+      const key = pid + '|' + sweet;
+      if (!merged[key]) {
+        merged[key] = { id: pid, name: base.name, unit: base.unit, sweet: sweet, qty: 0, price: num_(base.price) };
+        items.push(merged[key]);
+      }
+      merged[key].qty += qty;
+    });
+
+    const brief = list => list.map(it => it.name + (it.sweet !== '' ? ' ' + it.sweet + '%' : '') + ' ×' + it.qty).join(', ');
+    if (brief(old) === brief(items)) return { id: id, changed: false };
+
+    // งบ: ใช้ได้ถ้าคนนี้ยังไม่ได้ใช้งบของวันนั้นในออเดอร์อื่น · ออเดอร์ที่ได้งบไปแล้วไม่เสียงบเพราะร้านลดงบทีหลัง
+    const budget = Math.max(s.budget, num_(v[C.COMPANY - 1]));
+    const used = budgetUsedToday_(sh, dayKey_(v[C.DAY - 1]), v[C.NAME - 1], String(v[C.DEVICE - 1] || ''), String(id));
+    applyBudget_(items, budget, !used);
+    const t = sumItems_(items);
+
+    const oldExtra = num_(v[C.EXTRA - 1]), wasPaid = v[C.PAY - 1] === PAY.PAID;
+    const pay = t.extra === oldExtra ? v[C.PAY - 1] : (t.extra > 0 ? PAY.UNPAID : PAY.NONE);
+    const paidBefore = wasPaid && t.extra !== oldExtra ? oldExtra : 0;
+    const prev = String(v[C.STAFF_NOTE - 1] || '').trim();
+    const note = clean_((paidBefore ? 'รับเงินไว้แล้ว ' + money_(paidBefore) + ' บาท · ' : '') +
+      'เปลี่ยนเมนู: ' + brief(old) + ' → ' + brief(items) + (prev ? ' · ' + prev : ''), 300);
+
+    if (sh.getRange(1, C.STAFF_NOTE).getValue() === '') sh.getRange(1, C.STAFF_NOTE).setValue(ORDER_HEADERS[C.STAFF_NOTE - 1]).setFontWeight('bold');
+    sh.getRange(row, C.TEXT, 1, 5).setValues([[items.map(itemLine_).join('\n'), t.qty, t.total, t.company, t.extra]]);
+    sh.getRange(row, C.PAY).setValue(pay);
+    sh.getRange(row, C.ITEMS).setValue(JSON.stringify(items));
+    sh.getRange(row, C.STAFF_NOTE).setValue(note);
+    SpreadsheetApp.flush();
+    touchOverview_();
+    return { id: id, changed: true, total: t.total, company: t.company, extra: t.extra, oldExtra: oldExtra, paidBefore: paidBefore };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * ลบออเดอร์ออกจากชีตถาวร — ลบได้เฉพาะออเดอร์ที่ "ยกเลิก" แล้วเท่านั้น
  * ids = รายการรหัสออเดอร์ · คืน { deleted, skipped }
  */
@@ -942,13 +1022,13 @@ function normName_(name) {
 }
 
 /** วันนี้คนนี้ (ชื่อเดียวกัน หรือเครื่องเดียวกัน) ใช้งบบริษัทไปแล้วหรือยัง — ไม่นับออเดอร์ที่ยกเลิก */
-function budgetUsedToday_(sh, day, name, device) {
+function budgetUsedToday_(sh, day, name, device, exceptId) {
   const last = sh.getLastRow();
   if (last < 2) return false;
   const start = Math.max(2, last - 1999);
   const rows = sh.getRange(start, 1, last - start + 1, ORDER_HEADERS.length).getValues();
   const nn = normName_(name);
-  return rows.some(r => dayKey_(r[C.DAY - 1]) === day && r[C.STATUS - 1] !== STATUS.CANCEL && num_(r[C.COMPANY - 1]) > 0 &&
+  return rows.some(r => dayKey_(r[C.DAY - 1]) === day && String(r[C.ID - 1]) !== exceptId && r[C.STATUS - 1] !== STATUS.CANCEL && num_(r[C.COMPANY - 1]) > 0 &&
     ((nn && normName_(r[C.NAME - 1]) === nn) || (device && String(r[C.DEVICE - 1]) === device)));
 }
 

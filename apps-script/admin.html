@@ -84,6 +84,12 @@
     .oc li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: 14.5px; }
     .oc li .sw { color: #a0602a; font-size: 12.5px; font-weight: 600; }
     .oc .snote { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #9a3412; }
+    .ei { text-align: left; font-size: 14px; }
+    .ei .input { padding: 8px 10px; }
+    .ei-row { display: grid; grid-template-columns: 1fr 88px 64px 34px; gap: 6px; margin-bottom: 8px; }
+    .ei-row .rm { border: 0; background: none; color: var(--danger); }
+    @media (max-width: 520px) { .ei-row { grid-template-columns: 1fr 64px 34px; } .ei-row .pd { grid-column: 1 / -1; } }
+    .ei-sum { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; margin-top: 10px; }
     .snote-tpl { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 0; }
     .snote-tpl button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
     .oc .note { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #6b615a; }
@@ -470,6 +476,7 @@
           '<div class="money"><span>รวม <b>' + baht(o.total) + '</b>' + (CFG.budget > 0 ? ' · บริษัท ' + baht(o.company) : '') + '</span>' +
           (o.extra > 0 ? '<span>ส่วนต่าง <b style="color:#a0602a">' + baht(o.extra) + '</b> ' + payPill + '</span>' : (CFG.budget > 0 ? '<span class="pill pill-ok">ในงบ</span>' : '')) + '</div>' +
           '<div class="ft">' + stBtn + payBtn +
+          (o.status !== 'ยกเลิก' ? '<button class="btn btn-ghost btn-sm" data-a="items" type="button" style="flex:none"' + busy + '><i class="fa-solid fa-right-left"></i> เปลี่ยนเมนู</button>' : '') +
           '<button class="btn btn-ghost btn-sm" data-a="snote" type="button" style="flex:none" title="หมายเหตุร้าน" aria-label="หมายเหตุร้าน"><i class="fa-solid fa-pen-to-square"></i></button></div></article>';
       }).join('');
     }
@@ -568,6 +575,7 @@
           .then(function () { delete A.busy[id]; renderOrders(); });
       };
       if (field === 'snote') return editStaffNote(o);
+      if (field === 'items') return editItems(o);
       if (field === 'delete') {
         return confirmDelete([id], 'ลบออเดอร์คิว #' + (o ? o.queue : '') + ' (' + (o ? o.name : '') + ')?');
       }
@@ -576,6 +584,90 @@
           .then(function (r) { if (r.isConfirmed) go(); });
       } else go();
     });
+
+    // ── เปลี่ยนเมนูในออเดอร์ ──
+    function editItems(o) {
+      if (!o) return;
+      Swal.fire({ title: 'กำลังโหลดเมนู…', didOpen: function () { Swal.showLoading(); } });
+      run('getMenu').then(function (menu) {
+        // เมนูเดิมในออเดอร์เลือกคงไว้ได้เสมอ (ราคาเดิม) ถึงจะหมดหรือถูกลบจากชีตแล้ว
+        var prods = {}, list = menu.products.slice();
+        list.forEach(function (p) { prods[p.id] = p; });
+        o.items.forEach(function (it) {
+          var p = prods[it.id], lv = p ? p.sweetness.slice() : [];
+          if (it.sweet !== '' && lv.indexOf(String(it.sweet)) < 0) lv.push(String(it.sweet));
+          var np = { id: String(it.id), name: it.name, price: it.price, category: p ? p.category : 'เมนูเดิม (หมด/ไม่มีขายแล้ว)', sweetness: lv };
+          if (p) list[list.indexOf(p)] = np; else list.unshift(np);
+          prods[it.id] = np;
+        });
+        var rows = o.items.map(function (it) { return { id: String(it.id), sweet: String(it.sweet), qty: it.qty }; }), q = '';
+        var firstSweet = function (p) { return !p.sweetness.length ? '' : p.sweetness.indexOf('100') >= 0 ? '100' : p.sweetness[p.sweetness.length - 1]; };
+        var options = function (sel) {
+          var groups = {}, order = [];
+          list.forEach(function (p) {
+            if (p.id !== sel && q && p.name.toLowerCase().indexOf(q) < 0) return;
+            if (!groups[p.category]) { groups[p.category] = []; order.push(p.category); }
+            groups[p.category].push('<option value="' + esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + ' — ' + baht(p.price) + '</option>');
+          });
+          return (sel ? '' : '<option value="">เลือกเมนู…</option>') + order.map(function (c) { return '<optgroup label="' + esc(c || 'อื่น ๆ') + '">' + groups[c].join('') + '</optgroup>'; }).join('');
+        };
+        var draw = function () {
+          Swal.resetValidationMessage();
+          $('eiRows').innerHTML = rows.map(function (r, i) {
+            var p = prods[r.id], lv = p ? p.sweetness : [];
+            return '<div class="ei-row" data-i="' + i + '"><select class="input pd" data-k="id" aria-label="เมนู">' + options(r.id) + '</select>' +
+              '<select class="input" data-k="sweet" aria-label="ความหวาน"' + (lv.length ? '' : ' disabled') + '>' +
+              (lv.length ? lv.map(function (s) { return '<option value="' + esc(s) + '"' + (s === r.sweet ? ' selected' : '') + '>' + esc(s) + '%</option>'; }).join('') : '<option value="">-</option>') + '</select>' +
+              '<input class="input" data-k="qty" type="number" min="1" max="20" inputmode="numeric" aria-label="จำนวน" value="' + esc(r.qty) + '">' +
+              '<button type="button" class="rm" data-rm aria-label="ลบรายการ"' + (rows.length < 2 ? ' disabled style="opacity:.3"' : '') + '><i class="fa-solid fa-trash-can"></i></button></div>';
+          }).join('');
+          sum();
+        };
+        var sum = function () {
+          Swal.resetValidationMessage();
+          var t = rows.reduce(function (a, r) { return a + (prods[r.id] ? prods[r.id].price * (Number(r.qty) || 0) : 0); }, 0);
+          $('eiSum').innerHTML = 'ยอดรวมใหม่ <b>' + baht(t) + '</b> บาท <span style="color:var(--muted)">(เดิม ' + baht(o.total) + ')</span>';
+        };
+        return Swal.fire({
+          title: 'เปลี่ยนเมนู · คิว #' + o.queue, width: 620,
+          html: '<div class="ei"><div style="color:#8a7f76;margin-bottom:8px">' + esc(o.name) + '</div>' +
+            '<input class="input" id="eiQ" type="search" placeholder="กรองรายชื่อเมนู เช่น ลาเต้" aria-label="กรองเมนู" style="margin-bottom:10px">' +
+            '<div id="eiRows"></div><button type="button" class="btn btn-soft btn-sm" id="eiAdd"><i class="fa-solid fa-plus"></i> เพิ่มรายการ</button>' +
+            '<div class="ei-sum" id="eiSum"></div><small style="color:var(--muted)">ระบบคำนวณงบและส่วนต่างใหม่ให้ และจดเมนูเดิมไว้ในหมายเหตุร้าน (ลูกค้าเห็นด้วย)</small></div>',
+          showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ปิด', showLoaderOnConfirm: true,
+          allowOutsideClick: function () { return !Swal.isLoading(); },
+          didOpen: function () {
+            Swal.hideLoading(); draw();
+            $('eiQ').addEventListener('input', function () { q = this.value.trim().toLowerCase(); draw(); });
+            $('eiAdd').addEventListener('click', function () { rows.push({ id: '', sweet: '', qty: 1 }); draw(); });
+            $('eiRows').addEventListener('input', function (e) {
+              var k = e.target.getAttribute('data-k'), r = rows[Number(e.target.closest('.ei-row').getAttribute('data-i'))];
+              r[k] = e.target.value;
+              if (k === 'id') { var p = prods[r.id]; if (p && p.sweetness.indexOf(r.sweet) < 0) r.sweet = firstSweet(p); draw(); } else sum();
+            });
+            $('eiRows').addEventListener('click', function (e) {
+              var b = e.target.closest('[data-rm]'); if (!b) return;
+              rows.splice(Number(b.closest('.ei-row').getAttribute('data-i')), 1); draw();
+            });
+          },
+          preConfirm: function () {
+            if (rows.some(function (r) { return !r.id; })) { Swal.showValidationMessage('ยังมีรายการที่ไม่ได้เลือกเมนู'); return false; }
+            return run('adminChangeItems', A.token, o.id, rows).catch(function (e) { Swal.showValidationMessage(esc(errMsg(e))); return false; });
+          }
+        });
+      }).then(function (r) {
+        if (!r || !r.isConfirmed) return;
+        var v = r.value;
+        if (!v.changed) return toast('ไม่มีการเปลี่ยนแปลง');
+        load(true);
+        if (v.paidBefore) {
+          var d = Math.round((v.extra - v.paidBefore) * 100) / 100;
+          return Swal.fire({ icon: 'info', title: d > 0 ? 'เก็บเงินเพิ่ม ' + baht(d) + ' บาท' : 'คืนเงิน ' + baht(-d) + ' บาท',
+            text: 'เคยรับส่วนต่างไว้ ' + baht(v.paidBefore) + ' บาท · ส่วนต่างใหม่ ' + baht(v.extra) + ' บาท' + (v.extra > 0 ? ' — เมื่อเคลียร์เงินแล้วกด "รับเงิน" บนการ์ดอีกครั้ง' : ''), confirmButtonText: 'ตกลง' });
+        }
+        toast('เปลี่ยนเมนูแล้ว · รวม ' + baht(v.total) + ' · ส่วนต่าง ' + baht(v.extra));
+      }).catch(function (e) { Swal.fire({ icon: 'error', title: 'เปลี่ยนเมนูไม่ได้', text: errMsg(e), confirmButtonText: 'ปิด' }); });
+    }
 
     // ── หมายเหตุร้าน ──
     function editStaffNote(o) {

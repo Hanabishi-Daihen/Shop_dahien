@@ -33,7 +33,8 @@
       reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…',
       cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
       cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ',
-      orders: 'ออเดอร์', tabMine: 'ของฉัน', tabAll: 'ภาพรวมวันนี้', ovOrders: 'ออเดอร์', ovCups: 'แก้ว', ovPending: 'รอทำ', ovDone: 'เสร็จแล้ว',
+      orders: 'ออเดอร์', tabMine: 'ของฉัน', tabAll: 'ภาพรวม', rgWeek: 'สัปดาห์นี้', rgToday: 'วันนี้',
+      ovMenuWeek: 'สรุปเมนูสัปดาห์นี้', ovListWeek: 'ออเดอร์ทั้งหมดสัปดาห์นี้', ovEmptyWeek: 'สัปดาห์นี้ยังไม่มีออเดอร์', ovOrders: 'ออเดอร์', ovCups: 'แก้ว', ovPending: 'รอทำ', ovDone: 'เสร็จแล้ว',
       ovMenu: 'สรุปเมนูวันนี้', ovList: 'ออเดอร์ทั้งหมดวันนี้', ovEmpty: 'วันนี้ยังไม่มีออเดอร์', ovOff: 'ร้านปิดการแสดงภาพรวม', you: 'ของฉัน',
       ovHint: 'แสดงเฉพาะเลขคิว ชื่อ เมนู และสถานะ', budgetUsedNote: 'วันนี้ใช้สิทธิ์งบไปแล้ว ออเดอร์นี้จึงจ่ายเต็มราคา'
     },
@@ -66,7 +67,8 @@
       reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…',
       cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
       cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel',
-      orders: 'Orders', tabMine: 'Mine', tabAll: 'Today', ovOrders: 'Orders', ovCups: 'Cups', ovPending: 'Waiting', ovDone: 'Ready',
+      orders: 'Orders', tabMine: 'Mine', tabAll: 'Overview', rgWeek: 'This week', rgToday: 'Today',
+      ovMenuWeek: 'This week\'s menu summary', ovListWeek: 'All orders this week', ovEmptyWeek: 'No orders yet this week', ovOrders: 'Orders', ovCups: 'Cups', ovPending: 'Waiting', ovDone: 'Ready',
       ovMenu: 'Today\'s menu summary', ovList: 'All orders today', ovEmpty: 'No orders yet today', ovOff: 'The overview is turned off', you: 'You',
       ovHint: 'Shows queue number, name, drinks and status only', budgetUsedNote: 'Today\'s budget was already used, so this order is full price'
     },
@@ -99,7 +101,8 @@
       reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…',
       cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
       cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした',
-      orders: '注文', tabMine: '自分の注文', tabAll: '本日の全注文', ovOrders: '注文', ovCups: '杯', ovPending: '準備待ち', ovDone: '完成',
+      orders: '注文', tabMine: '自分の注文', tabAll: '全体', rgWeek: '今週', rgToday: '今日',
+      ovMenuWeek: '今週のメニュー集計', ovListWeek: '今週の注文一覧', ovEmptyWeek: '今週の注文はまだありません', ovOrders: '注文', ovCups: '杯', ovPending: '準備待ち', ovDone: '完成',
       ovMenu: '本日のメニュー集計', ovList: '本日の注文一覧', ovEmpty: '本日の注文はまだありません', ovOff: '全体表示は無効になっています', you: 'あなた',
       ovHint: '番号・お名前・ドリンク・状況のみ表示しています', budgetUsedNote: '本日の会社負担は利用済みのため、この注文は全額お支払いです'
     }
@@ -122,7 +125,7 @@
     myOrders: null, myLoading: false,
     device: deviceId(),
     budgetAvail: true,         // วันนี้ชื่อนี้/เครื่องนี้ยังมีสิทธิ์งบบริษัทไหม (server ยืนยันอีกครั้งตอนสั่ง)
-    tab: 'mine', overview: null, ovLoading: false,
+    tab: 'mine', overview: null, ovLoading: false, ovRange: 'week',   // ค่าเริ่มต้นภาพรวม = สัปดาห์นี้
     lang: detectLang(),
     loading: true, submitting: false
   };
@@ -578,25 +581,44 @@
     else { if (S.myOrders == null) renderMyOrders(); loadMyOrders(); }
   }
 
+  /** วันที่แบบสั้นตามภาษา เช่น "จ. 21 ธ.ค." / "Mon 21 Dec" / "12月21日(月)" */
+  function dayHead(d) {
+    var p = String(d).split('-'), dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var loc = S.lang === 'th' ? 'th-TH' : S.lang === 'ja' ? 'ja-JP' : 'en-GB';
+    var txt;
+    try { txt = dt.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { txt = d; }
+    return d === today() ? t('today') + ' · ' + txt : txt;
+  }
+
+  function rangeSwitch() {
+    return '<div class="rg" role="group">' + ['week', 'today'].map(function (r) {
+      return '<button type="button" data-range="' + r + '" class="' + (S.ovRange === r ? 'on' : '') + '">' + esc(t(r === 'week' ? 'rgWeek' : 'rgToday')) + '</button>';
+    }).join('') + '</div>';
+  }
+
   function renderOverview() {
-    var box = $('overviewList'), o = S.overview;
-    if (o == null) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-spinner fa-spin"></i>' + esc(t('loading')) + '</div>'; return; }
+    var box = $('overviewList'), o = S.overview, wk = S.ovRange === 'week';
+    if (o == null) { box.innerHTML = rangeSwitch() + '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-spinner fa-spin"></i>' + esc(t('loading')) + '</div>'; return; }
     if (!o.enabled) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-eye-slash"></i>' + esc(t('ovOff')) + '</div>'; return; }
     var sm = o.summary;
-    if (!o.orders.length) { box.innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-mug-saucer"></i>' + esc(t('ovEmpty')) + '</div>'; return; }
+    if (!o.orders.length) { box.innerHTML = rangeSwitch() + '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-mug-saucer"></i>' + esc(t(wk ? 'ovEmptyWeek' : 'ovEmpty')) + '</div>'; return; }
     var mine = {};
     S.my.forEach(function (x) { mine[x.id] = true; });
     var nm = function (it) { var p = S.byId[it.id]; return p ? pname(p) : it.name; };
-    var h = '<div class="ov-stats">' +
+    var h = rangeSwitch() + (wk ? '<div class="rg-dates">' + esc(dayHead(o.from).replace(t('today') + ' · ', '')) + ' – ' + esc(dayHead(o.to).replace(t('today') + ' · ', '')) + '</div>' : '') +
+      '<div class="ov-stats">' +
       '<div><b>' + sm.orders + '</b><span>' + esc(t('ovOrders')) + '</span></div>' +
       '<div><b>' + sm.qty + '</b><span>' + esc(t('ovCups')) + '</span></div>' +
       '<div class="w"><b>' + sm.pending + '</b><span>' + esc(t('ovPending')) + '</span></div>' +
       '<div class="o"><b>' + sm.done + '</b><span>' + esc(t('ovDone')) + '</span></div></div>';
-    h += '<h3 class="ov-h">' + esc(t('ovMenu')) + '</h3><ul class="ov-menu">' + sm.menu.map(function (m) {
+    h += '<h3 class="ov-h">' + esc(t(wk ? 'ovMenuWeek' : 'ovMenu')) + '</h3><ul class="ov-menu">' + sm.menu.map(function (m) {
       return '<li><span>' + esc(nm(m)) + (m.sweet !== '' ? ' <span class="pill pill-warn">' + esc(t('sweet', { s: m.sweet })) + '</span>' : '') + '</span><b>× ' + m.qty + '</b></li>';
     }).join('') + '</ul>';
-    h += '<h3 class="ov-h">' + esc(t('ovList')) + '</h3><div class="ov-list">' + o.orders.map(function (x) {
-      return '<div class="ov-row' + (mine[x.id] ? ' me' : '') + '"><div class="ov-q">#' + x.queue + '<small>' + esc(x.time) + '</small></div>' +
+    var lastDay = '';
+    h += '<h3 class="ov-h">' + esc(t(wk ? 'ovListWeek' : 'ovList')) + '</h3><div class="ov-list">' + o.orders.map(function (x) {
+      var head = '';
+      if (wk && x.day !== lastDay) { lastDay = x.day; head = '<div class="ov-day">' + esc(dayHead(x.day)) + '</div>'; }
+      return head + '<div class="ov-row' + (mine[x.id] ? ' me' : '') + '"><div class="ov-q">#' + x.queue + '<small>' + esc(x.time) + '</small></div>' +
         '<div class="ov-b"><b>' + esc(x.name) + '</b>' + (mine[x.id] ? ' <span class="pill pill-ok">' + esc(t('you')) + '</span>' : '') +
         '<div class="ov-i">' + x.items.map(function (it) {
           return esc(nm(it)) + (it.sweet !== '' ? ' <span class="sw">' + esc(it.sweet) + '%</span>' : '') + ' ×' + it.qty;
@@ -608,7 +630,8 @@
   function loadOverview() {
     if (S.ovLoading) return Promise.resolve();
     S.ovLoading = true;
-    return run('getOverview').then(function (r) { S.overview = r; renderOverview(); })
+    var range = S.ovRange;
+    return run('getOverview', range).then(function (r) { if (range === S.ovRange) { S.overview = r; renderOverview(); } })
       .catch(function (e) {
         $('overviewList').innerHTML = '<div class="empty" style="padding:40px 0"><i class="fa-solid fa-triangle-exclamation"></i>' + esc(t('checkFailed')) + '<br><small>' + esc(errInfo(e).msg) + '</small></div>';
       }).then(function () { S.ovLoading = false; });
@@ -788,6 +811,12 @@
     $('btnOrdersClose').addEventListener('click', closeMyOrders);
     $('btnOrdersRefresh').addEventListener('click', function () { if (S.tab === 'all') loadOverview(); else if (!S.myLoading) loadMyOrders(); });
     $('ordersTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) setTab(b.getAttribute('data-tab')); });
+    $('overviewList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-range]');
+      if (!b || b.getAttribute('data-range') === S.ovRange) return;
+      S.ovRange = b.getAttribute('data-range'); S.overview = null; S.ovLoading = false;
+      renderOverview(); loadOverview();
+    });
     $('fName').addEventListener('input', function () { refreshBudget(600); });
     $('myOrdersList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');

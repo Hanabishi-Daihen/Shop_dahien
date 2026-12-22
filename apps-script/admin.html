@@ -113,6 +113,30 @@
     .empty { text-align: center; color: var(--muted); padding: 50px 20px; grid-column: 1 / -1; }
     .empty i { font-size: 36px; opacity: .4; display: block; margin-bottom: 8px; }
     @media (max-width: 640px) { .hide-sm { display: none; } }
+    .rs-head { padding: 14px 16px; }
+    .rs-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .rs-big { font-size: 26px; font-weight: 700; }
+    .rs-sub { color: var(--muted); font-size: 13px; }
+    .rs-bar { height: 10px; background: #efe9e1; border-radius: 5px; overflow: hidden; margin-top: 10px; }
+    .rs-bar i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .3s; }
+    .rs-cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 860px) { .rs-cols { grid-template-columns: 1fr 1fr; } }
+    .rs-cols .panel { margin-bottom: 0; }
+    .rs-list { max-height: 420px; overflow-y: auto; }
+    .rs-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+    .rs-item:first-child { border-top: 0; }
+    .rs-item small { color: var(--muted); }
+    .rs-item .m { font-size: 12.5px; color: #6b615a; }
+    .rs-item .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .rs-item select { border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; font-size: 13px; max-width: 180px; background: var(--surface); }
+    .rs-empty { padding: 24px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+    .rs-hint { margin: 0; padding: 8px 16px 0; font-size: 13px; color: var(--muted); }
+    .rs-manage { display: grid; grid-template-columns: 1fr; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    @media (min-width: 860px) { .rs-manage { grid-template-columns: 1fr 1fr; } }
+    .rs-form { display: flex; flex-direction: column; gap: 8px; }
+    .rs-form .btn { align-self: flex-start; }
+    #rsUnmatchedBox { margin-top: 14px; }
+    section[data-panel="roster"] > .panel:last-child { margin-top: 14px; }
     .bn-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
     .bn-chips { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 10px; }
     .bn-chips .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
@@ -174,6 +198,7 @@
         <button class="tab on" data-tab="orders" type="button"><i class="fa-solid fa-receipt"></i> ออเดอร์<span class="cnt hidden" id="pendingCnt"></span></button>
         <button class="tab" data-tab="menu" type="button"><i class="fa-solid fa-mug-hot"></i> สรุปเมนู</button>
         <button class="tab" data-tab="people" type="button"><i class="fa-solid fa-coins"></i> ส่วนต่างรายคน</button>
+        <button class="tab" data-tab="roster" type="button"><i class="fa-solid fa-user-check"></i> เช็กรายชื่อ</button>
         <button class="tab" data-tab="settings" type="button"><i class="fa-solid fa-gear"></i> ตั้งค่า</button>
       </nav>
 
@@ -202,6 +227,45 @@
       </section>
 
       <!-- ตั้งค่า -->
+      <!-- เช็กรายชื่อ -->
+      <section data-panel="roster" class="hidden">
+        <div class="panel rs-head">
+          <div class="rs-top">
+            <div><div class="rs-big"><span id="rsOrdered">0</span> / <span id="rsTotal">0</span> คน</div>
+              <div class="rs-sub">สั่งแล้ว · ยังไม่สั่ง <b id="rsNot">0</b> คน · <span id="rsRange"></span></div></div>
+            <button class="btn btn-soft btn-sm" id="btnCopyNot" type="button"><i class="fa-regular fa-copy"></i> คัดลอกรายชื่อที่ยังไม่สั่ง</button>
+          </div>
+          <div class="rs-bar"><i id="rsBar"></i></div>
+          <div class="subbar" id="rsDept" style="margin:10px 0 0"></div>
+        </div>
+        <div class="rs-cols">
+          <div class="panel"><h3><span><i class="fa-solid fa-hourglass-half" style="color:#a0602a"></i> ยังไม่สั่ง</span> <small class="pill pill-warn" id="rsNotCnt">0</small></h3><div id="rsNotList" class="rs-list"></div></div>
+          <div class="panel"><h3><span><i class="fa-solid fa-circle-check" style="color:var(--ok)"></i> สั่งแล้ว</span> <small class="pill pill-ok" id="rsOkCnt">0</small></h3><div id="rsOkList" class="rs-list"></div></div>
+        </div>
+        <div class="panel hidden" id="rsUnmatchedBox"><h3><span><i class="fa-solid fa-circle-question"></i> ชื่อที่สั่งแต่ไม่ตรงกับรายชื่อ</span> <small class="pill" id="rsUnCnt">0</small></h3>
+          <p class="rs-hint">อาจเป็นชื่อเล่นหรือพิมพ์ต่างไป — เพิ่มเป็นคนใหม่ หรือผูกเป็นชื่อเล่นของคนในรายชื่อ เพื่อให้นับว่าสั่งแล้ว</p>
+          <div id="rsUnList" class="rs-list"></div></div>
+        <div class="panel"><h3><span><i class="fa-solid fa-users-gear"></i> จัดการรายชื่อ</span> <small class="pill" id="rsAllCnt">0 คน</small></h3>
+          <div class="rs-manage">
+            <form id="rsAddForm" onsubmit="return false" class="rs-form">
+              <b>เพิ่มทีละคน</b>
+              <input class="input" id="rsName" maxlength="80" placeholder="ชื่อ * เช่น สมชาย ใจดี" required>
+              <input class="input" id="rsAlias" maxlength="200" placeholder="ชื่อเล่น / ชื่ออื่น (คั่นด้วย ,) เช่น ไม้, Mai">
+              <input class="input" id="rsDeptIn" maxlength="60" placeholder="แผนก (ไม่บังคับ)" list="rsDeptList">
+              <button class="btn btn-sm" type="submit"><i class="fa-solid fa-user-plus"></i> เพิ่ม</button>
+            </form>
+            <form id="rsBulkForm" onsubmit="return false" class="rs-form">
+              <b>เพิ่มหลายคน</b>
+              <textarea class="input" id="rsBulk" rows="4" placeholder="วางรายชื่อ บรรทัดละ 1 คน"></textarea>
+              <input class="input" id="rsBulkDept" maxlength="60" placeholder="แผนก (ใช้กับทุกคน, ไม่บังคับ)" list="rsDeptList">
+              <button class="btn btn-soft btn-sm" type="submit"><i class="fa-solid fa-users"></i> เพิ่มทั้งหมด</button>
+            </form>
+            <datalist id="rsDeptList"></datalist>
+          </div>
+          <div style="overflow-x:auto"><table class="tbl" id="rsTable"></table></div>
+        </div>
+      </section>
+
       <section data-panel="settings" class="hidden">
         <div class="panel"><h3>ตั้งค่าร้าน</h3>
           <form class="settings" id="setForm" onsubmit="return false">
@@ -315,6 +379,7 @@
         if (silent && prev != null && d.summary.pending > prev) { beep(); toast('มีออเดอร์ใหม่ ' + (d.summary.pending - prev) + ' รายการ'); }
         A.lastPending = d.summary.pending;
         render();
+        if (A.tab === 'roster') loadRoster(silent);
       }).catch(function (e) { if (!silent) toast(errMsg(e), true); });
     }
     function startTimer() { stopTimer(); A.timer = setInterval(function () { if (isToday() && document.visibilityState === 'visible') load(true); }, 30000); }
@@ -528,6 +593,114 @@
       if (ids.length) confirmDelete(ids, 'ลบออเดอร์ที่ยกเลิกทั้งหมด ' + ids.length + ' รายการ?');
     });
 
+    // ── เช็กรายชื่อ ──
+    A.rsDept = '';
+    function loadRoster(silent) {
+      if (!silent) $('rsNotList').innerHTML = $('rsOkList').innerHTML = '<div class="rs-empty"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลด…</div>';
+      return run('adminRosterCheck', A.token, $('dFrom').value, $('dTo').value).then(function (r) { A.roster = r; renderRoster(); })
+        .catch(function (e) { if (!silent) toast(errMsg(e), true); });
+    }
+    function thDay(d) { var p = d.split('-'); return Number(p[2]) + '/' + Number(p[1]); }
+    function renderRoster() {
+      var r = A.roster; if (!r) return;
+      var depts = [];
+      r.members.forEach(function (m) { if (m.dept && depts.indexOf(m.dept) < 0) depts.push(m.dept); });
+      if (A.rsDept && depts.indexOf(A.rsDept) < 0) A.rsDept = '';
+      var list = r.members.filter(function (m) { return !A.rsDept || m.dept === A.rsDept; });
+      var ok = list.filter(function (m) { return m.orders.length; }), not = list.filter(function (m) { return !m.orders.length; });
+      var multi = r.from !== r.to;
+      $('rsOrdered').textContent = ok.length; $('rsTotal').textContent = list.length; $('rsNot').textContent = not.length;
+      $('rsRange').textContent = (multi ? thDay(r.from) + ' – ' + thDay(r.to) : (r.from === ymd(new Date()) ? 'วันนี้ ' : '') + thDay(r.from)) + (A.rsDept ? ' · แผนก ' + A.rsDept : '');
+      $('rsBar').style.width = list.length ? Math.round(ok.length / list.length * 100) + '%' : '0';
+      $('rsNotCnt').textContent = not.length; $('rsOkCnt').textContent = ok.length;
+      $('rsDept').innerHTML = depts.length ? [''].concat(depts).map(function (d) {
+        return '<button type="button" class="chip' + (A.rsDept === d ? ' on' : '') + '" data-dept="' + esc(d) + '">' + esc(d || 'ทุกแผนก') + '</button>';
+      }).join('') : '';
+      var who = function (m) { return '<b>' + esc(m.name) + '</b>' + (m.aliases.length ? ' <small>(' + esc(m.aliases.join(', ')) + ')</small>' : '') + (m.dept && !A.rsDept ? ' <span class="pill">' + esc(m.dept) + '</span>' : ''); };
+      $('rsNotList').innerHTML = not.length ? not.map(function (m) { return '<div class="rs-item"><span>' + who(m) + '</span></div>'; }).join('')
+        : '<div class="rs-empty">' + (list.length ? '🎉 ทุกคนสั่งแล้ว' : 'ยังไม่มีรายชื่อ — เพิ่มได้ที่ "จัดการรายชื่อ" ด้านล่าง') + '</div>';
+      $('rsOkList').innerHTML = ok.length ? ok.map(function (m) {
+        return '<div class="rs-item"><span>' + who(m) + '<div class="m">' + m.orders.map(function (o) {
+          return (multi ? thDay(o.day) + ' ' : '') + '#' + o.queue + ' ' + esc(o.items) + (o.status === 'เสร็จแล้ว' ? ' ✓' : '');
+        }).join('<br>') + '</div></span></div>';
+      }).join('') : '<div class="rs-empty">ยังไม่มีใครสั่ง</div>';
+      // ชื่อที่ไม่ตรงกับรายชื่อ
+      $('rsUnmatchedBox').classList.toggle('hidden', !r.unmatched.length);
+      $('rsUnCnt').textContent = r.unmatched.length;
+      var opts = '<option value="">ผูกเป็นชื่อเล่นของ…</option>' + r.members.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + (m.dept ? ' (' + esc(m.dept) + ')' : '') + '</option>'; }).join('');
+      $('rsUnList').innerHTML = r.unmatched.map(function (u, i) {
+        return '<div class="rs-item" data-i="' + i + '"><span><b>' + esc(u.name) + '</b><div class="m">' + u.orders.map(function (o) { return (multi ? thDay(o.day) + ' ' : '') + '#' + o.queue + ' ' + esc(o.items); }).join('<br>') + '</div></span>' +
+          '<span class="acts"><button type="button" class="btn btn-soft btn-sm" data-un="add"><i class="fa-solid fa-user-plus"></i> เพิ่มเป็นคนใหม่</button>' +
+          (r.members.length ? '<select data-un="alias" aria-label="ผูกเป็นชื่อเล่นของ">' + opts + '</select>' : '') + '</span></div>';
+      }).join('');
+      // ตารางจัดการ
+      $('rsAllCnt').textContent = r.members.length + ' คน';
+      $('rsDeptList').innerHTML = depts.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('');
+      $('rsTable').innerHTML = '<thead><tr><th>รหัส</th><th>ชื่อ</th><th>ชื่อเล่น / ชื่ออื่น</th><th>แผนก</th><th class="r"></th></tr></thead><tbody>' +
+        (r.members.length ? r.members.map(function (m) {
+          return '<tr><td style="color:var(--muted)">' + esc(m.id) + '</td><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.aliases.join(', ')) + '</td><td>' + esc(m.dept) + '</td>' +
+            '<td class="r"><button type="button" class="btn btn-danger btn-sm" data-del="' + esc(m.id) + '" aria-label="ลบ ' + esc(m.name) + '"><i class="fa-solid fa-trash-can"></i></button></td></tr>';
+        }).join('') : '<tr><td colspan="5" class="c" style="color:var(--muted);padding:24px">ยังไม่มีรายชื่อ</td></tr>') + '</tbody>';
+    }
+    $('rsDept').addEventListener('click', function (e) { var b = e.target.closest('[data-dept]'); if (b) { A.rsDept = b.getAttribute('data-dept'); renderRoster(); } });
+    function addRoster(entries, done) {
+      return run('adminRosterAdd', A.token, entries).then(function (res) {
+        toast('เพิ่ม ' + res.added + ' คน' + (res.skipped.length ? ' · ข้าม ' + res.skipped.length + ' ชื่อที่มีอยู่แล้ว' : ''));
+        if (done) done();
+        return loadRoster(true);
+      }).catch(function (e) { toast(errMsg(e), true); });
+    }
+    $('rsAddForm').addEventListener('submit', function () {
+      var name = $('rsName').value.trim();
+      if (!name) return $('rsName').focus();
+      addRoster([{ name: name, aliases: $('rsAlias').value, dept: $('rsDeptIn').value }], function () { $('rsName').value = ''; $('rsAlias').value = ''; $('rsName').focus(); });
+    });
+    $('rsBulkForm').addEventListener('submit', function () {
+      var dept = $('rsBulkDept').value;
+      var names = $('rsBulk').value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!names.length) return $('rsBulk').focus();
+      addRoster(names.map(function (n) { return { name: n, dept: dept }; }), function () { $('rsBulk').value = ''; });
+    });
+    $('rsTable').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-del]'); if (!b) return;
+      var m = A.roster.members.filter(function (x) { return x.id === b.getAttribute('data-del'); })[0];
+      Swal.fire({ icon: 'warning', title: 'ลบ ' + (m ? m.name : '') + ' ออกจากรายชื่อ?', text: 'ออเดอร์ที่สั่งไว้จะไม่ถูกลบ', showCancelButton: true,
+        confirmButtonText: 'ลบ', cancelButtonText: 'ไม่ลบ', customClass: { confirmButton: 'swal-danger' }, focusCancel: true
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        run('adminRosterDelete', A.token, [m.id]).then(function () { toast('ลบ ' + m.name + ' แล้ว'); return loadRoster(true); })
+          .catch(function (err) { toast(errMsg(err), true); });
+      });
+    });
+    $('rsUnList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-un="add"]'); if (!b) return;
+      var u = A.roster.unmatched[Number(b.closest('[data-i]').getAttribute('data-i'))];
+      addRoster([{ name: u.name, dept: A.rsDept }]);
+    });
+    $('rsUnList').addEventListener('change', function (e) {
+      var sel = e.target.closest('[data-un="alias"]'); if (!sel || !sel.value) return;
+      var u = A.roster.unmatched[Number(sel.closest('[data-i]').getAttribute('data-i'))];
+      var m = A.roster.members.filter(function (x) { return x.id === sel.value; })[0];
+      run('adminRosterAddAlias', A.token, sel.value, u.name).then(function () { toast('ผูก "' + u.name + '" เป็นชื่อเล่นของ ' + m.name + ' แล้ว'); return loadRoster(true); })
+        .catch(function (err) { sel.value = ''; toast(errMsg(err), true); });
+    });
+    $('btnCopyNot').addEventListener('click', function () {
+      var r = A.roster; if (!r) return;
+      var not = r.members.filter(function (m) { return (!A.rsDept || m.dept === A.rsDept) && !m.orders.length; });
+      if (!not.length) return toast('ทุกคนสั่งแล้ว 🎉');
+      var text = 'ยังไม่ได้สั่งเครื่องดื่ม (' + not.length + ' คน)\n' + not.map(function (m, i) { return (i + 1) + '. ' + m.name; }).join('\n');
+      var fallback = function () {
+        var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        if (ok) toast('คัดลอกแล้ว ' + not.length + ' ชื่อ — วางในแชทกลุ่มได้เลย');
+        else Swal.fire({ title: 'คัดลอกข้อความนี้', input: 'textarea', inputValue: text, confirmButtonText: 'ปิด' });
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('คัดลอกแล้ว ' + not.length + ' ชื่อ — วางในแชทกลุ่มได้เลย'); }, fallback);
+      else fallback();
+    });
+
     // ── PDF / พิมพ์ ──
     $('btnPdf').addEventListener('click', function () {
       var b = this; b.disabled = true;
@@ -571,6 +744,7 @@
     $('tabs').addEventListener('click', function (e) {
       var b = e.target.closest('.tab');
       if (b && b.getAttribute('data-tab') === 'settings') loadTrStatus();
+      if (b && b.getAttribute('data-tab') === 'roster') loadRoster(!!A.roster);
     });
 
     $('btnTranslate').addEventListener('click', function () {

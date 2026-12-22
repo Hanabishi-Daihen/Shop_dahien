@@ -10,8 +10,10 @@ const SH = {
   SETTING: 'setting',
   CATEGORY: 'หมวดหมู่สินค้า',
   PRODUCT: 'รายการสินค้า',
-  ORDER: 'ออเดอร์'            // ชีตใหม่ (ชีต "บันทึกการสั่งซื้อ" เดิมเก็บไว้เป็นประวัติได้)
+  ORDER: 'ออเดอร์',           // ชีตใหม่ (ชีต "บันทึกการสั่งซื้อ" เดิมเก็บไว้เป็นประวัติได้)
+  ROSTER: 'รายชื่อ'           // รายชื่อพนักงานสำหรับเช็กว่าใครสั่งแล้ว/ยังไม่สั่ง (แอดมินเพิ่ม/ลบได้จากหน้าแอดมิน)
 };
+const ROSTER_HEADERS = ['รหัส', 'ชื่อ', 'ชื่อเล่น / ชื่ออื่น (คั่นด้วย ,)', 'แผนก', 'เพิ่มเมื่อ'];
 
 // แถวในชีต setting (คอลัมน์ A = ชื่อ, คอลัมน์ B = ค่า) — แถว 1-5 ตรงกับของเดิม
 const SETTING_ROWS = [
@@ -282,40 +284,37 @@ function getBudgetStatus(name, device) {
  * ภาพรวมออเดอร์ของวันนี้ (ทุกคน) ให้ลูกค้าดู — แสดงเลขคิว ชื่อ เมนู ความหวาน สถานะ
  * ไม่ส่งเบอร์โทร หมายเหตุ ยอดเงิน หรือคีย์ลับ · ปิดได้ที่ชีต setting แถว 9 / หน้าแอดมิน
  */
-function getOverview() {
+function getOverview(range) {
+  range = range === 'today' ? 'today' : 'week';
   const s = readSettings_();
   if (!s.showOverview) return { enabled: false };
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('overview');
+  const hit = cache.get('overview_' + range);
   if (hit) { try { return JSON.parse(hit); } catch (e) { /* อ่านใหม่ */ } }
-  const res = buildOverview_();
+  const res = buildOverview_(range);
   const json = JSON.stringify(res);
-  if (json.length < 90000) cache.put('overview', json, 15);   // ลูกค้าหลายคนเปิดพร้อมกัน → อ่านชีตไม่เกินทุก 15 วินาที
+  if (json.length < 90000) cache.put('overview_' + range, json, 15);   // ลูกค้าหลายคนเปิดพร้อมกัน → อ่านชีตไม่เกินทุก 15 วินาที
   return res;
 }
 
 /** ล้างแคชภาพรวม เมื่อมีออเดอร์ใหม่/เปลี่ยนสถานะ/ลบ */
 function touchOverview_() {
-  try { CacheService.getScriptCache().remove('overview'); } catch (e) { /* ไม่เป็นไร */ }
+  try { CacheService.getScriptCache().removeAll(['overview_week', 'overview_today']); } catch (e) { /* ไม่เป็นไร */ }
 }
 
-function buildOverview_() {
-  const sh = orderSheet_();
-  const day = fmt_(new Date(), 'yyyy-MM-dd');
-  const last = sh.getLastRow();
-  const out = { enabled: true, day: day, orders: [], summary: { orders: 0, qty: 0, pending: 0, done: 0, cancelled: 0, menu: [] } };
-  if (last < 2) return out;
-  const start = Math.max(2, last - 1999);
-  const rows = sh.getRange(start, 1, last - start + 1, ORDER_HEADERS.length).getValues();
+function buildOverview_(range) {
+  const today = fmt_(new Date(), 'yyyy-MM-dd');
+  const r0 = range === 'today' ? { from: today, to: today } : weekRange_();
+  const out = { enabled: true, range: range, from: r0.from, to: r0.to, today: today, orders: [],
+    summary: { orders: 0, qty: 0, pending: 0, done: 0, cancelled: 0, menu: [] } };
   const menu = {};
-  rows.forEach(r => {
-    if (dayKey_(r[C.DAY - 1]) !== day) return;
+  rowsInRange_(r0.from, r0.to).forEach(r => {
     const status = String(r[C.STATUS - 1]) || STATUS.NEW;
     if (status === STATUS.CANCEL) { out.summary.cancelled++; return; }
     let items = [];
     try { items = JSON.parse(r[C.ITEMS - 1] || '[]'); } catch (e) { items = []; }
     const ts = r[C.TS - 1];
-    out.orders.push({ id: String(r[C.ID - 1]), queue: num_(r[C.QUEUE - 1]), time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '',
+    out.orders.push({ id: String(r[C.ID - 1]), day: dayKey_(r[C.DAY - 1]), queue: num_(r[C.QUEUE - 1]), time: ts instanceof Date ? fmt_(ts, 'HH:mm') : '',
       name: String(r[C.NAME - 1]), status: status,
       items: items.map(it => ({ id: it.id, name: it.name, sweet: it.sweet, qty: it.qty })) });
     out.summary.orders++;
@@ -326,7 +325,7 @@ function buildOverview_() {
       menu[k].qty += it.qty; out.summary.qty += it.qty;
     });
   });
-  out.orders.sort((a, b) => a.queue - b.queue);
+  out.orders.sort((a, b) => a.day === b.day ? a.queue - b.queue : (a.day < b.day ? 1 : -1));   // วันล่าสุดก่อน
   out.summary.menu = Object.keys(menu).map(k => menu[k]).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'th'));
   return out;
 }
@@ -443,6 +442,133 @@ function adminDeleteOrders(token, ids) {
     }
     touchOverview_();
     return { deleted: rows.length, skipped: ids.length - rows.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  รายชื่อ (เช็กว่าใครสั่งแล้ว)  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+function rosterSheet_() {
+  let sh = ss_().getSheetByName(SH.ROSTER);
+  if (!sh) {
+    sh = ss_().insertSheet(SH.ROSTER);
+    sh.getRange(1, 1, 1, ROSTER_HEADERS.length).setValues([ROSTER_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function splitAliases_(v) {
+  return String(v || '').split(/[,،、，]/).map(x => clean_(x, 60)).filter(Boolean);
+}
+
+function readRoster_() {
+  const sh = rosterSheet_();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, ROSTER_HEADERS.length).getValues()
+    .map((r, i) => ({ row: i + 2, id: String(r[0]).trim(), name: String(r[1]).trim(), aliases: splitAliases_(r[2]), dept: String(r[3] || '').trim() }))
+    .filter(m => m.name);
+}
+
+/**
+ * เช็กรายชื่อในช่วงวันที่: ใครสั่งแล้ว / ยังไม่สั่ง (ไม่นับออเดอร์ที่ยกเลิก)
+ * จับคู่ชื่อในออเดอร์กับ "ชื่อ" หรือ "ชื่อเล่น/ชื่ออื่น" ในรายชื่อ (ไม่สนตัวพิมพ์เล็ก/ใหญ่และช่องว่าง)
+ */
+function adminRosterCheck(token, from, to) {
+  requireAdmin_(token);
+  const range = checkRange_(from, to);
+  const roster = readRoster_();
+  const byName = {};
+  roster.forEach(m => [m.name].concat(m.aliases).forEach(n => { const k = normName_(n); if (k && !byName[k]) byName[k] = m.id; }));
+  const ordersOf = {}, unmatched = {};
+  readOrders_(range.from, range.to).forEach(o => {
+    if (o.status === STATUS.CANCEL) return;
+    const brief = { id: o.id, day: o.day, time: o.time, queue: o.queue, status: o.status, name: o.name,
+      items: o.items.map(it => it.name + (it.sweet !== '' ? ' ' + it.sweet + '%' : '') + (it.qty > 1 ? ' ×' + it.qty : '')).join(', ') };
+    const mid = byName[normName_(o.name)];
+    if (mid) (ordersOf[mid] = ordersOf[mid] || []).push(brief);
+    else {
+      const k = normName_(o.name);
+      if (!unmatched[k]) unmatched[k] = { name: o.name, orders: [] };
+      unmatched[k].orders.push(brief);
+    }
+  });
+  const members = roster.map(m => ({ id: m.id, name: m.name, aliases: m.aliases, dept: m.dept, orders: ordersOf[m.id] || [] }));
+  const ordered = members.filter(m => m.orders.length).length;
+  return { from: range.from, to: range.to, total: members.length, ordered: ordered, notOrdered: members.length - ordered,
+    members: members, unmatched: Object.keys(unmatched).map(k => unmatched[k]) };
+}
+
+/** เพิ่มรายชื่อ — entries = [{ name, aliases, dept }] · ชื่อที่ซ้ำกับชื่อ/ชื่อเล่นที่มีอยู่แล้วจะถูกข้าม */
+function adminRosterAdd(token, entries) {
+  requireAdmin_(token);
+  entries = (Array.isArray(entries) ? entries : [entries]).slice(0, 500);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = rosterSheet_();
+    const roster = readRoster_();
+    const taken = {};
+    roster.forEach(m => [m.name].concat(m.aliases).forEach(n => { taken[normName_(n)] = true; }));
+    // รหัสไม่ใช้ซ้ำแม้ลบคนออกไปแล้ว (กันหน้าจอที่ค้างอยู่ลบผิดคน)
+    const props = PropertiesService.getScriptProperties();
+    let maxId = num_(props.getProperty('rosterSeq'));
+    roster.forEach(m => { const n = Number(String(m.id).replace(/\D/g, '')); if (n > maxId) maxId = n; });
+    const rows = [], skipped = [];
+    entries.forEach(e => {
+      const name = clean_(e && e.name, 80);
+      if (!name) return;
+      const aliases = splitAliases_(e.aliases).filter(a => !taken[normName_(a)] && normName_(a) !== normName_(name));
+      if (taken[normName_(name)]) { skipped.push(name); return; }
+      taken[normName_(name)] = true;
+      aliases.forEach(a => { taken[normName_(a)] = true; });
+      maxId++;
+      rows.push(['R' + ('00' + maxId).slice(-3), safe_(name), safe_(aliases.join(', ')), safe_(clean_(e.dept, 60)), new Date()]);
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, ROSTER_HEADERS.length).setValues(rows);
+    props.setProperty('rosterSeq', String(maxId));
+    return { added: rows.length, skipped: skipped };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** ลบรายชื่อตามรหัส */
+function adminRosterDelete(token, ids) {
+  requireAdmin_(token);
+  const set = {};
+  (Array.isArray(ids) ? ids : [ids]).forEach(id => { set[String(id)] = true; });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = rosterSheet_();
+    const rows = readRoster_().filter(m => set[m.id]).map(m => m.row).sort((a, b) => b - a);
+    rows.forEach(r => sh.deleteRow(r));
+    return { deleted: rows.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** เพิ่มชื่อเล่น/ชื่ออื่นให้คนในรายชื่อ (ใช้ตอนผูกชื่อที่สั่งแต่ไม่ตรงกับรายชื่อ) */
+function adminRosterAddAlias(token, id, alias) {
+  requireAdmin_(token);
+  alias = clean_(alias, 60);
+  if (!alias) throw new Error('ไม่มีชื่อที่จะเพิ่ม');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const roster = readRoster_();
+    const m = roster.filter(x => x.id === String(id))[0];
+    if (!m) throw new Error('ไม่พบรายชื่อนี้');
+    const k = normName_(alias);
+    const other = roster.filter(x => x.id !== m.id && [x.name].concat(x.aliases).some(n => normName_(n) === k))[0];
+    if (other) throw new Error('"' + alias + '" เป็นชื่อของ ' + other.name + ' อยู่แล้ว');
+    if ([m.name].concat(m.aliases).some(n => normName_(n) === k)) return { id: m.id, aliases: m.aliases };
+    const aliases = m.aliases.concat([alias]);
+    rosterSheet_().getRange(m.row, 3).setValue(safe_(aliases.join(', ')));
+    return { id: m.id, aliases: aliases };
   } finally {
     lock.releaseLock();
   }
@@ -856,16 +982,30 @@ function checkRange_(from, to) {
   return { from: from, to: to };
 }
 
-function readOrders_(from, to) {
+/** แถวออเดอร์ในช่วงวันที่ from..to — อ่านคอลัมน์วันที่ก่อน แล้วอ่านทุกคอลัมน์เฉพาะช่วงแถวที่ต้องใช้ (ชีตโตขึ้นเรื่อย ๆ จะได้ไม่ช้า) */
+function rowsInRange_(from, to) {
   const sh = orderSheet_();
   const last = sh.getLastRow();
   if (last < 2) return [];
-  // อ่านเฉพาะคอลัมน์วันที่ก่อน แล้วค่อยอ่านทุกคอลัมน์เฉพาะช่วงแถวที่ต้องใช้ (ชีตโตขึ้นเรื่อย ๆ จะได้ไม่ช้า)
   const days = sh.getRange(2, C.DAY, last - 1, 1).getValues();
   let first = -1, end = -1;
   days.forEach((d, i) => { const k = dayKey_(d[0]); if (k >= from && k <= to) { if (first < 0) first = i; end = i; } });
   if (first < 0) return [];
-  const rows = sh.getRange(first + 2, 1, end - first + 1, ORDER_HEADERS.length).getValues();
+  return sh.getRange(first + 2, 1, end - first + 1, ORDER_HEADERS.length).getValues()
+    .filter(r => { const k = dayKey_(r[C.DAY - 1]); return k >= from && k <= to; });
+}
+
+/** วันจันทร์–อาทิตย์ของสัปดาห์นี้ (ตามเวลาของสเปรดชีต) */
+function weekRange_() {
+  const now = new Date();
+  const dow = Number(fmt_(now, 'u'));            // 1 = จันทร์ … 7 = อาทิตย์
+  const mon = new Date(now.getTime() - (dow - 1) * 86400000);
+  const sun = new Date(mon.getTime() + 6 * 86400000);
+  return { from: fmt_(mon, 'yyyy-MM-dd'), to: fmt_(sun, 'yyyy-MM-dd') };
+}
+
+function readOrders_(from, to) {
+  const rows = rowsInRange_(from, to);
   const out = [];
   rows.forEach(r => {
     const day = dayKey_(r[C.DAY - 1]);

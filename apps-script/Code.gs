@@ -18,14 +18,15 @@ const SETTING_ROWS = [
   ['(ไม่ใช้แล้ว) LINE Notify token', ''],
   ['ชื่อร้าน', ''],
   ['เบอร์โทรร้าน', ''],
-  ['ข้อความประกาศ', ''],
+  ['ข้อความแบนเนอร์ (ใช้ {งบ} แทนจำนวนงบได้)', ''],
   ['โลโก้ (URL รูป)', ''],
   ['งบต่อคน (บาท/วัน, 1 แก้ว) 0 = ไม่มีงบ', '60'],
   ['รหัสเข้า Admin', 'Control123456'],
   ['สถานะร้าน (เปิด/ปิด)', 'เปิด'],
-  ['แสดงภาพรวมออเดอร์ให้ลูกค้า (เปิด/ปิด)', 'เปิด']
+  ['แสดงภาพรวมออเดอร์ให้ลูกค้า (เปิด/ปิด)', 'เปิด'],
+  ['หัวข้อแบนเนอร์ (ว่าง = อัตโนมัติ, ใช้ {งบ} ได้)', '']
 ];
-const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8, overview: 9 };
+const S_ROW = { shopName: 2, phone: 3, notice: 4, logo: 5, budget: 6, adminPin: 7, shopOpen: 8, overview: 9, bannerTitle: 10 };
 
 const DEFAULT_ADMIN_PASSWORD = 'Control123456';
 const LANGS = ['th', 'en', 'ja'];
@@ -400,6 +401,10 @@ function adminSaveSettings(token, data) {
   st.getRange(S_ROW.budget, 2).setValue(budget);
   st.getRange(S_ROW.shopOpen, 2).setValue(data.shopOpen ? 'เปิด' : 'ปิด');
   st.getRange(S_ROW.notice, 2).setValue(safe_(clean_(data.notice, 200)));
+  if (typeof data.bannerTitle === 'string') {
+    if (st.getRange(S_ROW.bannerTitle, 1).getValue() === '') st.getRange(S_ROW.bannerTitle, 1).setValue(SETTING_ROWS[S_ROW.bannerTitle - 1][0]);
+    st.getRange(S_ROW.bannerTitle, 2).setValue(safe_(clean_(data.bannerTitle, 80)));
+  }
   if (typeof data.showOverview === 'boolean') {
     if (st.getRange(S_ROW.overview, 1).getValue() === '') st.getRange(S_ROW.overview, 1).setValue(SETTING_ROWS[S_ROW.overview - 1][0]);
     st.getRange(S_ROW.overview, 2).setValue(data.showOverview ? 'เปิด' : 'ปิด');
@@ -500,6 +505,7 @@ function readSettings_() {
     shopName: v(S_ROW.shopName) || 'ร้านค้าออนไลน์',
     phone: v(S_ROW.phone),
     notice: v(S_ROW.notice),
+    bannerTitle: v(S_ROW.bannerTitle),
     logo: imageUrl_(v(S_ROW.logo)),
     budget: budget > 0 ? budget : 0,
     adminPin: v(S_ROW.adminPin) || DEFAULT_ADMIN_PASSWORD,
@@ -508,10 +514,21 @@ function readSettings_() {
   };
 }
 
+/** แทน {งบ} / {budget} ด้วยจำนวนงบ เช่น "งบกลางคนละ {งบ} บาท" → "งบกลางคนละ 60 บาท" */
+function fillBudget_(text, budget) {
+  return String(text || '').replace(/\{\s*(งบ|budget)\s*\}/gi, money_(budget));
+}
+
 function publicSettings_() {
   const s = readSettings_();
   delete s.adminPin;
+  // ข้อความแบนเนอร์: {งบ} → จำนวนงบปัจจุบัน แล้วแปล EN/JA อัตโนมัติ (ค่าดิบส่งไปด้วยให้หน้าแอดมินแก้ต่อ)
+  s.noticeRaw = s.notice;
+  s.bannerTitleRaw = s.bannerTitle;
+  s.notice = fillBudget_(s.notice, s.budget);
+  s.bannerTitle = fillBudget_(s.bannerTitle, s.budget);
   s.noticeI18n = { en: translateCached_(s.notice, 'en'), ja: translateCached_(s.notice, 'ja') };
+  s.titleI18n = { en: translateCached_(s.bannerTitle, 'en'), ja: translateCached_(s.bannerTitle, 'ja') };
   return s;
 }
 

@@ -7,7 +7,7 @@
     th: {
       cart: 'ตะกร้าสินค้า', close: 'ปิด', clear: 'ล้างคำค้น', search: 'ค้นหาเมนู', searchPh: 'ค้นหาเมนู เช่น ลาเต้, ชาเขียว',
       heroTitle: 'สั่งเครื่องดื่มออนไลน์', heroText: 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย',
-      budgetTitle: 'งบบริษัท คนละ {b}', budgetText: 'คนละ 1 แก้วต่อวัน · เกินงบจ่ายส่วนต่างเอง · แก้วที่ 2 ขึ้นไปจ่ายเต็มราคา',
+      budgetTitle: 'งบบริษัท คนละ {b}', budgetText: 'เกินงบจ่ายส่วนต่างเอง • แก้วที่ 2 ขึ้นไปจ่ายเต็มราคา',
       budgetUsedTitle: 'วันนี้คุณใช้สิทธิ์งบบริษัทแล้ว', budgetUsedText: 'ออเดอร์เพิ่มเติมของวันนี้ จ่ายเต็มราคา',
       closedBanner: 'ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว ดูเมนูได้ แต่ยังสั่งไม่ได้', closedShort: 'ร้านปิดรับออเดอร์ชั่วคราว',
       all: 'ทั้งหมด', inBudget: 'ในงบ', payMore: 'จ่ายเพิ่ม {n}', sweetness: 'ระดับความหวาน', sweet: 'หวาน {s}%',
@@ -40,7 +40,7 @@
     en: {
       cart: 'Cart', close: 'Close', clear: 'Clear search', search: 'Search menu', searchPh: 'Search e.g. latte, green tea',
       heroTitle: 'Order drinks online', heroText: 'Pick a drink, choose the sweetness, and place your order.',
-      budgetTitle: 'Company budget: {b} per person', budgetText: '1 cup per person per day · pay any amount over budget · extra cups are full price',
+      budgetTitle: 'Company budget: {b} per person', budgetText: 'Pay any amount over budget • extra cups are full price',
       budgetUsedTitle: 'You have used today\'s company budget', budgetUsedText: 'Any further orders today are full price',
       closedBanner: 'The shop is not taking orders right now. You can still browse the menu.', closedShort: 'Not taking orders right now',
       all: 'All', inBudget: 'In budget', payMore: 'Pay +{n}', sweetness: 'Sweetness', sweet: 'Sweet {s}%',
@@ -73,7 +73,7 @@
     ja: {
       cart: 'カート', close: '閉じる', clear: '検索をクリア', search: 'メニュー検索', searchPh: 'メニューを検索（例：ラテ、緑茶）',
       heroTitle: 'ドリンクをオンライン注文', heroText: 'メニューと甘さを選んで、注文してください。',
-      budgetTitle: '会社負担：お一人様 {b}まで', budgetText: '1日1杯まで · 予算超過分はご自身で · 2杯目以降は全額お支払い',
+      budgetTitle: '会社負担：お一人様 {b}まで', budgetText: '予算超過分はご自身で • 2杯目以降は全額お支払い',
       budgetUsedTitle: '本日の会社負担はご利用済みです', budgetUsedText: '本日の追加注文は全額お支払いとなります',
       closedBanner: 'ただいま注文の受付を停止しています。メニューの閲覧のみ可能です。', closedShort: '注文受付停止中',
       all: 'すべて', inBudget: '予算内', payMore: '差額 {n}', sweetness: '甘さ', sweet: '甘さ {s}%',
@@ -172,6 +172,7 @@
   }
   function catLabel(name) { var c = S.catMap[name]; return (S.lang !== 'th' && c && c[S.lang]) || name; }
   function notice() { var s = S.settings; return (S.lang !== 'th' && s.noticeI18n && s.noticeI18n[S.lang]) || s.notice; }
+  function bannerTitle() { var s = S.settings; return (S.lang !== 'th' && s.titleI18n && s.titleI18n[S.lang]) || s.bannerTitle; }
 
   /** error จาก server มาในรูป "CODE|ข้อความ" */
   function errInfo(e) {
@@ -257,13 +258,18 @@
   }
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 แบนเนอร์ / ร้านปิด ▰▱▰▱▰▱▰▱▰▱
+  /** แบนเนอร์: หัวข้อ/ข้อความที่แอดมินตั้งไว้ (ถ้ามี) แสดงตามนั้น ถ้าว่างใช้ข้อความอัตโนมัติ
+   *  ยกเว้นคนที่ใช้สิทธิ์งบวันนี้ไปแล้ว จะเห็นข้อความแจ้งเตือนแทน */
   function renderHero() {
-    var s = S.settings, n = notice();
-    if (s.budget > 0) {
-      $('heroTitle').textContent = S.budgetAvail ? t('budgetTitle', { b: money(s.budget) }) : t('budgetUsedTitle');
-      $('heroText').textContent = (n ? n + ' · ' : '') + (S.budgetAvail ? t('budgetText') : t('budgetUsedText'));
+    var s = S.settings, n = notice(), title = bannerTitle();
+    if (s.budget > 0 && !S.budgetAvail) {
+      $('heroTitle').textContent = t('budgetUsedTitle');
+      $('heroText').textContent = t('budgetUsedText');
+    } else if (s.budget > 0) {
+      $('heroTitle').textContent = title || t('budgetTitle', { b: money(s.budget) });
+      $('heroText').textContent = n || t('budgetText');
     } else {
-      $('heroTitle').textContent = t('heroTitle');
+      $('heroTitle').textContent = title || t('heroTitle');
       $('heroText').textContent = n || t('heroText');
     }
     $('closedCard').classList.toggle('show', !s.shopOpen);

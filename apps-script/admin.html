@@ -113,6 +113,14 @@
     .empty { text-align: center; color: var(--muted); padding: 50px 20px; grid-column: 1 / -1; }
     .empty i { font-size: 36px; opacity: .4; display: block; margin-bottom: 8px; }
     @media (max-width: 640px) { .hide-sm { display: none; } }
+    .bn-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+    .bn-chips { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 10px; }
+    .bn-chips .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
+    .bn-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .bn-prev { background: linear-gradient(135deg, var(--brand) 0%, #23553e 100%); color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+    .bn-prev .ic { width: 38px; height: 38px; border-radius: 10px; background: rgba(255, 255, 255, .15); display: grid; place-items: center; flex: none; }
+    .bn-prev h4 { margin: 0; font-size: 15px; }
+    .bn-prev p { margin: 2px 0 0; font-size: 13px; opacity: .9; }
   </style>
 </head>
 
@@ -204,8 +212,18 @@
             <label class="field"><span>งบบริษัทต่อคน (บาท) <small>— คนละ 1 แก้วต่อวัน · ใส่ 0 ถ้าไม่มีงบ (ลูกค้าจ่ายเต็ม)</small></span>
               <input class="input" id="sBudget" type="number" min="0" step="1" inputmode="numeric"></label>
             <div class="preview" id="sPreview"></div>
-            <label class="field"><span>ข้อความประกาศหน้าร้าน</span>
-              <input class="input" id="sNotice" maxlength="200" placeholder="เช่น สั่งได้ถึง 10:30 น. รับที่ชั้น 2"></label>
+            <div class="bn-box">
+              <b><i class="fa-solid fa-rectangle-ad"></i> แบนเนอร์หน้าร้าน</b>
+              <label class="field" style="margin-top:8px"><span>หัวข้อ <small>(ว่างไว้ = อัตโนมัติ เช่น "งบบริษัท คนละ 60 บาท")</small></span>
+                <input class="input" id="sTitle" maxlength="80" placeholder="เช่น สวัสดีปีใหม่ 2027 🎉"></label>
+              <label class="field"><span>ข้อความ <small>(ว่างไว้ = อธิบายกติกางบอัตโนมัติ)</small></span>
+                <input class="input" id="sNotice" maxlength="200" placeholder="เช่น เลี้ยงปีใหม่ • งบกลางคนละ {งบ} บาท • เกินงบจ่ายส่วนต่างเอง"></label>
+              <div class="bn-chips">ใส่ได้: <button type="button" class="chip" data-ins="{งบ}">{งบ} = จำนวนงบ</button> <button type="button" class="chip" data-ins=" • ">•</button>
+                <button type="button" class="chip" id="btnBannerExample">ใช้ตัวอย่าง</button></div>
+              <div class="bn-label">ตัวอย่างที่ลูกค้าจะเห็น</div>
+              <div class="bn-prev"><div class="ic"><i class="fa-solid fa-mug-hot"></i></div><div><h4 id="bnTitle"></h4><p id="bnText"></p></div></div>
+              <small style="color:var(--muted)">ภาษาอังกฤษ/ญี่ปุ่นแปลให้อัตโนมัติ · คนที่ใช้สิทธิ์งบวันนี้ไปแล้วจะเห็นข้อความแจ้งเตือนแทน</small>
+            </div>
             <button class="btn" id="btnSave" type="submit"><i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
             <div class="switch" style="margin-top:18px;display:block">
               <b><i class="fa-solid fa-language"></i> เมนูหลายภาษา (ไทย / English / 日本語)</b>
@@ -417,18 +435,35 @@
       $('sOpen').checked = !!CFG.shopOpen;
       $('sOverview').checked = CFG.showOverview !== false;
       $('sBudget').value = CFG.budget || 0;
-      $('sNotice').value = CFG.notice || '';
+      $('sNotice').value = CFG.noticeRaw != null ? CFG.noticeRaw : (CFG.notice || '');
+      $('sTitle').value = CFG.bannerTitleRaw || '';
       preview();
     }
     function preview() {
       var b = Number($('sBudget').value) || 0;
       $('sPreview').textContent = b > 0 ? 'ตัวอย่าง: แก้วแรกของวัน 65 บาท → บริษัทจ่าย ' + Math.min(65, b) + ' · ผู้สั่งจ่าย ' + Math.max(0, 65 - b) + ' บาท | แก้วที่ 2 ขึ้นไป (คนเดิม วันเดียวกัน) จ่ายเต็มราคา'
         : 'ไม่มีงบบริษัท — ผู้สั่งจ่ายเต็มราคา';
+      // แบนเนอร์ (ต้องตรงกับ renderHero ใน js.html)
+      var fill = function (x) { return String(x || '').replace(/\{\s*(งบ|budget)\s*\}/gi, b.toLocaleString('en-US')); };
+      var title = fill($('sTitle').value.trim()), text = fill($('sNotice').value.trim());
+      $('bnTitle').textContent = title || (b > 0 ? 'งบบริษัท คนละ ' + b.toLocaleString('en-US') + ' บาท' : 'สั่งเครื่องดื่มออนไลน์');
+      $('bnText').textContent = text || (b > 0 ? 'เกินงบจ่ายส่วนต่างเอง • แก้วที่ 2 ขึ้นไปจ่ายเต็มราคา' : 'เลือกเมนู เลือกระดับความหวาน แล้วกดสั่งได้เลย');
     }
-    ['sOpen', 'sOverview', 'sBudget', 'sNotice'].forEach(function (id) { $(id).addEventListener('input', function () { settingsDirty = true; preview(); }); });
+    document.querySelectorAll('[data-ins]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = $('sNotice'), v = i.value, pos = i.selectionStart == null ? v.length : i.selectionStart;
+        i.value = (v.slice(0, pos) + b.getAttribute('data-ins') + v.slice(i.selectionEnd == null ? pos : i.selectionEnd)).slice(0, 200);
+        i.focus(); settingsDirty = true; preview();
+      });
+    });
+    $('btnBannerExample').addEventListener('click', function () {
+      $('sNotice').value = 'เลี้ยงปีใหม่ • งบกลางคนละ {งบ} บาท • เกินงบจ่ายส่วนต่างเอง';
+      settingsDirty = true; preview();
+    });
+    ['sOpen', 'sOverview', 'sBudget', 'sNotice', 'sTitle'].forEach(function (id) { $(id).addEventListener('input', function () { settingsDirty = true; preview(); }); });
     $('setForm').addEventListener('submit', function () {
       var b = $('btnSave'); b.disabled = true;
-      run('adminSaveSettings', A.token, { budget: Number($('sBudget').value) || 0, shopOpen: $('sOpen').checked, showOverview: $('sOverview').checked, notice: $('sNotice').value })
+      run('adminSaveSettings', A.token, { budget: Number($('sBudget').value) || 0, shopOpen: $('sOpen').checked, showOverview: $('sOverview').checked, notice: $('sNotice').value, bannerTitle: $('sTitle').value })
         .then(function (s) { CFG = s; settingsDirty = false; toast('บันทึกการตั้งค่าแล้ว'); load(true); })
         .catch(function (e) { toast(errMsg(e), true); })
         .then(function () { b.disabled = false; });

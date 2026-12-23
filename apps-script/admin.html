@@ -83,6 +83,10 @@
     .oc ul { list-style: none; margin: 0; padding: 0; border-top: 1px dashed var(--line); padding-top: 8px; }
     .oc li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-size: 14.5px; }
     .oc li .sw { color: #a0602a; font-size: 12.5px; font-weight: 600; }
+    .oc.chg { border-left-color: var(--danger); box-shadow: 0 0 0 2px #f2a7a7, var(--shadow); }
+    .oc li.cl > span { color: var(--danger); font-weight: 600; }
+    .chg-msg, .chg-bar { background: var(--danger-soft); color: #a32222; border: 1px solid #f2bcbc; border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600; }
+    .chg-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
     .oc .snote { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #9a3412; }
     .ei { text-align: left; font-size: 14px; }
     .ei .input { padding: 8px 10px; }
@@ -234,11 +238,13 @@
           <button class="chip on" data-f="all" type="button">ทั้งหมด</button>
           <button class="chip" data-f="รอทำ" type="button">รอทำ</button>
           <button class="chip" data-f="เสร็จแล้ว" type="button">เสร็จแล้ว</button>
+          <button class="chip" data-f="change" type="button">⚠ ต้องเปลี่ยนเมนู<span id="chgCnt"></span></button>
           <button class="chip" data-f="unpaid" type="button">ค้างจ่ายส่วนต่าง</button>
           <button class="chip" data-f="ยกเลิก" type="button">ยกเลิก</button>
           <input class="input" id="oSearch" type="search" placeholder="ค้นหาชื่อ / เมนู">
           <button class="btn btn-danger btn-sm hidden" id="btnDeleteCancelled" type="button"><i class="fa-solid fa-trash-can"></i> <span></span></button>
         </div>
+        <div class="chg-bar hidden" id="chgBar"></div>
         <div class="orders" id="orders"></div>
       </section>
 
@@ -452,10 +458,30 @@
       renderOrders(); renderMenu(); renderPeople(); renderSettings();
     }
 
+    /** แถบเตือนออเดอร์ค้างที่มีเมนูปิดแล้ว (นับย้อนหลัง ถึงจะอยู่นอกช่วงวันที่ที่เลือก) */
+    function renderChangeBar() {
+      var af = A.data.affected || { count: 0 }, here = A.data.orders.filter(function (o) { return o.needsChange; }).length;
+      $('chgCnt').textContent = here ? ' ' + here : '';
+      $('chgBar').classList.toggle('hidden', !af.count);
+      if (af.count) $('chgBar').innerHTML = '<span><i class="fa-solid fa-triangle-exclamation"></i> มี ' + af.count + ' ออเดอร์ค้างที่เมนูปิดแล้ว ต้องเปลี่ยนเมนูหรือยกเลิก</span>' +
+        (A.filter === 'change' && here >= af.count ? '' : '<button type="button" class="btn btn-danger btn-sm" id="btnChg">ดูออเดอร์เหล่านี้</button>');
+    }
+    $('chgBar').addEventListener('click', function (e) {
+      if (!e.target.closest('#btnChg')) return;
+      var af = A.data.affected;
+      if (af.from < $('dFrom').value) $('dFrom').value = af.from;
+      if (af.to > $('dTo').value) $('dTo').value = af.to;
+      A.filter = 'change';
+      document.querySelectorAll('#statusFilter .chip').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-f') === 'change'); });
+      load();
+    });
+
     function renderOrders() {
+      renderChangeBar();
       var d = A.data, q = A.q.trim().toLowerCase(), multi = d.from !== d.to;
       var list = d.orders.filter(function (o) {
-        if (A.filter === 'unpaid') { if (!(o.extra > 0 && o.pay !== 'จ่ายแล้ว' && o.status !== 'ยกเลิก')) return false; }
+        if (A.filter === 'change') { if (!o.needsChange) return false; }
+        else if (A.filter === 'unpaid') { if (!(o.extra > 0 && o.pay !== 'จ่ายแล้ว' && o.status !== 'ยกเลิก')) return false; }
         else if (A.filter !== 'all' && o.status !== A.filter) return false;
         if (q) {
           var hay = (o.name + ' ' + o.note + ' ' + (o.staffNote || '') + ' ' + o.items.map(function (i) { return i.name; }).join(' ')).toLowerCase();
@@ -481,7 +507,7 @@
         var cls = o.status === 'เสร็จแล้ว' ? 'done' : o.status === 'ยกเลิก' ? 'cancel' : '';
         var busy = A.busy[o.id] ? ' disabled' : '';
         var items = o.items.map(function (it) {
-          return '<li><span>' + esc(it.name) + (it.sweet !== '' ? ' <span class="sw">หวาน ' + esc(it.sweet) + '%</span>' : '') + '</span><b>× ' + it.qty + '</b></li>';
+          return '<li' + (it.closed ? ' class="cl"' : '') + '><span>' + (it.closed ? '<span class="pill pill-danger"><i class="fa-solid fa-triangle-exclamation"></i> ' + esc(it.closed) + '</span> ' : '') + esc(it.name) + (it.sweet !== '' ? ' <span class="sw">หวาน ' + esc(it.sweet) + '%</span>' : '') + '</span><b>× ' + it.qty + '</b></li>';
         }).join('');
         var payBtn = '';
         if (o.extra > 0 && o.status !== 'ยกเลิก') {
@@ -495,17 +521,18 @@
           : '<button class="btn btn-ghost btn-sm" data-a="status" data-v="รอทำ" type="button"' + busy + '><i class="fa-solid fa-rotate-left"></i> กลับเป็นรอทำ</button>' +
             (o.status === 'ยกเลิก' ? '<button class="btn btn-danger btn-sm" data-a="delete" type="button" style="flex:none"' + busy + '><i class="fa-solid fa-trash-can"></i> ลบ</button>' : '');
         var payPill = o.extra > 0 ? (o.pay === 'จ่ายแล้ว' ? '<span class="pill pill-ok">จ่ายแล้ว</span>' : '<span class="pill pill-warn">ยังไม่จ่าย</span>') : '';
-        return '<article class="oc ' + cls + '" data-id="' + esc(o.id) + '">' +
+        return '<article class="oc ' + cls + (o.needsChange ? ' chg' : '') + '" data-id="' + esc(o.id) + '">' +
           '<div class="h"><div class="q">#' + o.queue + '<small>' + (multi ? esc(o.day.slice(8) + '/' + o.day.slice(5, 7)) + ' ' : '') + esc(o.time) + '</small></div>' +
           '<div class="who"><b>' + esc(o.name) + (o.lang && o.lang !== 'th' ? '<span class="langtag">' + (o.lang === 'ja' ? '日本語' : 'EN') + '</span>' : '') + '</b><small>' + (o.phone ? '<i class="fa-solid fa-phone"></i> ' + esc(o.phone) : esc(o.id)) + '</small></div>' +
           '<span class="pill ' + (o.status === 'รอทำ' ? 'pill-warn' : o.status === 'เสร็จแล้ว' ? 'pill-ok' : '') + '">' + esc(o.status) + '</span></div>' +
           '<ul>' + items + '</ul>' +
+          (o.needsChange ? '<div class="chg-msg"><i class="fa-solid fa-triangle-exclamation"></i> เมนูนี้ปิดแล้ว — ให้เปลี่ยนเมนูใหม่หรือยกเลิกออเดอร์</div>' : '') +
           (o.note ? '<div class="note"><i class="fa-regular fa-comment"></i> ' + esc(o.note) + '</div>' : '') +
           (o.staffNote ? '<div class="snote"><i class="fa-solid fa-store"></i> <b>หมายเหตุร้าน:</b> ' + esc(o.staffNote) + '</div>' : '') +
           '<div class="money"><span>รวม <b>' + baht(o.total) + '</b>' + (CFG.budget > 0 ? ' · บริษัท ' + baht(o.company) : '') + '</span>' +
           (o.extra > 0 ? '<span>ส่วนต่าง <b style="color:#a0602a">' + baht(o.extra) + '</b> ' + payPill + '</span>' : (CFG.budget > 0 ? '<span class="pill pill-ok">ในงบ</span>' : '')) + '</div>' +
           '<div class="ft">' + stBtn + payBtn +
-          (o.status !== 'ยกเลิก' ? '<button class="btn btn-ghost btn-sm" data-a="items" type="button" style="flex:none"' + busy + '><i class="fa-solid fa-right-left"></i> เปลี่ยนเมนู</button>' : '') +
+          (o.status !== 'ยกเลิก' ? '<button class="btn ' + (o.needsChange ? 'btn-accent' : 'btn-ghost') + ' btn-sm" data-a="items" type="button" style="flex:none"' + busy + '><i class="fa-solid fa-right-left"></i> เปลี่ยนเมนู</button>' : '') +
           '<button class="btn btn-ghost btn-sm" data-a="snote" type="button" style="flex:none" title="หมายเหตุร้าน" aria-label="หมายเหตุร้าน"><i class="fa-solid fa-pen-to-square"></i></button></div></article>';
       }).join('');
     }
@@ -801,6 +828,10 @@
       run('adminSetProductState', A.token, p.id, v).then(function (r) {
         p.closed = r.closed; p.stock = r.stock;
         toast(r.closed ? 'ปิด "' + p.name + '" แล้ว (' + r.closed + ')' : 'เปิดขาย "' + p.name + '" แล้ว');
+        return load(true).then(function () {
+          var n = A.data && A.data.affected ? A.data.affected.count : 0;
+          if (r.closed && n) toast('ปิด "' + p.name + '" แล้ว · มี ' + n + ' ออเดอร์ค้างที่ต้องเปลี่ยนเมนู (ดูแท็บออเดอร์)');
+        });
       }).catch(function (err) { toast(errMsg(err), true); })
         .then(function () { delete A.busy['p' + p.id]; renderProducts(); });
     });

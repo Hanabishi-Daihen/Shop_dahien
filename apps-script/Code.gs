@@ -37,6 +37,7 @@ const STATUS = { NEW: 'รอทำ', DONE: 'เสร็จแล้ว', CANCE
 // สถานะเมนู (คอลัมน์ "สถานะเมนู" ในชีตรายการสินค้า): ว่าง/เปิดขาย = ขาย · HIDDEN = ไม่แสดงหน้าร้าน · ข้อความอื่น = แสดงเป็นเมนูที่หมด สั่งไม่ได้
 const PSTATE = { OPEN: 'เปิดขาย', NO_INGR: 'วัตถุดิบหมด', SOLD: 'Sold out', HIDDEN: 'ไม่ทำเมนูนี้' };
 const PSTATE_HEADER = 'สถานะเมนู';
+const CHECK_DAYS = 14;   // ตรวจออเดอร์ค้าง (รอทำ) ที่มีเมนูปิดแล้ว ย้อนหลังกี่วัน
 const IMAGE_FOLDER = 'รูปเมนูร้าน (เว็บสั่งเครื่องดื่ม)';
 const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่ายแล้ว' };
 
@@ -114,13 +115,15 @@ function setup() {
 /** โหลดเมนู + หมวดหมู่ + การตั้งค่า ในการเรียกครั้งเดียว */
 function getMenu() {
   // เมนูที่ปิดเพราะของหมดยังแสดงอยู่ (stock = 0 + closed) ส่วนเมนูที่ซ่อน/stock 0 ในชีตไม่ส่งไปหน้าร้าน
-  const products = loadProducts_().filter(p => p.stock > 0 || (p.closed && p.closed !== PSTATE.HIDDEN && p.sheetStock > 0));
+  const all = loadProducts_();
+  const products = all.filter(p => p.stock > 0 || (p.closed && p.closed !== PSTATE.HIDDEN && p.sheetStock > 0));
   const used = {};
   products.forEach(p => { used[p.category] = true; });
   return {
     settings: publicSettings_(),
     categories: loadCategories_().filter(c => used[c.name]),
-    products: products
+    products: products,
+    gone: all.filter(p => products.indexOf(p) < 0).map(p => ({ id: p.id, name: p.name, i18n: p.i18n, closed: closedReason_(p) }))   // ไว้บอกชื่อเมนูที่หายไปจากตะกร้า/ออเดอร์
   };
 }
 
@@ -245,6 +248,7 @@ function getMyOrders(refs, lang) {
       queueAhead: status === STATUS.NEW ? (pendingByDay[day] || []).filter(q => q < queue).length : 0
     });
   });
+  markClosed_(orders.filter(o => o.day >= daysAgo_(CHECK_DAYS)));
   orders.sort((a, b) => a.day === b.day ? b.queue - a.queue : (a.day < b.day ? 1 : -1));
   return { orders: orders, missing: ids.filter(id => !found[id]) };
 }
@@ -366,9 +370,16 @@ function adminLogout(token) {
 function adminGetOrders(token, from, to) {
   requireAdmin_(token);
   const range = checkRange_(from, to);
-  const orders = readOrders_(range.from, range.to);
-  return { from: range.from, to: range.to, orders: orders, summary: summarize_(orders),
+  const orders = markClosed_(readOrders_(range.from, range.to));
+  return { from: range.from, to: range.to, orders: orders, summary: summarize_(orders), affected: affectedOrders_(),
     settings: publicSettings_(), serverTime: fmt_(new Date(), 'yyyy-MM-dd HH:mm:ss') };
+}
+
+/** ออเดอร์ "รอทำ" ที่มีเมนูปิดแล้ว ย้อนหลัง CHECK_DAYS วัน (ไม่ขึ้นกับช่วงวันที่ที่เลือก) */
+function affectedOrders_() {
+  if (!loadProducts_().some(closedReason_)) return { count: 0, from: '', to: '' };
+  const list = markClosed_(readOrders_(daysAgo_(CHECK_DAYS), fmt_(new Date(), 'yyyy-MM-dd'))).filter(o => o.needsChange);
+  return { count: list.length, from: list.length ? list[0].day : '', to: list.length ? list[list.length - 1].day : '' };
 }
 
 /** เปลี่ยนสถานะออเดอร์ (field = 'status' | 'pay') */
@@ -447,9 +458,47 @@ function adminSetStaffNote(token, id, text) {
  */
 function adminChangeItems(token, id, req) {
   requireAdmin_(token);
-  req = Array.isArray(req) ? req : [];
-  if (!req.length) throw new Error('ต้องมีอย่างน้อย 1 รายการ (ถ้าไม่เอาแล้วให้ยกเลิกออเดอร์แทน)');
-  if (req.length > MAX_LINES) throw new Error('รายการมากเกินไป');
+  return changeItems_(id, () => req, 'เปลี่ยนเมนู');
+}
+
+/**
+ * ลูกค้าเปลี่ยนเมนูที่ปิดแล้วในออเดอร์ของตัวเอง (คงคิวเดิม) — เปลี่ยนได้เฉพาะเมนูที่ปิด รายการอื่นไม่ถูกแตะ
+ * changes = [{ id, sweet, newId, newSweet }] · newId ว่าง = เอารายการนั้นออก
+ */
+function replaceMyItems(ref, changes, lang) {
+  lang = LANGS.indexOf(lang) >= 0 ? lang : 'th';
+  const id = String(ref && ref.id || '').trim(), key = String(ref && ref.key || '').trim();
+  if (!/^\d{6}-\d{3,}$/.test(id) || !/^[0-9a-f]{16}$/.test(key)) fail_(lang, 'BAD_ID');
+  if (!findOrderRow_(id)) fail_(lang, 'NOT_FOUND');
+  changes = (Array.isArray(changes) ? changes : []).slice(0, MAX_LINES);
+  return changeItems_(id, (v, old, byId) => {
+    if (String(v[C.KEY - 1]) !== key) fail_(lang, 'NOT_FOUND');
+    if (v[C.STATUS - 1] !== STATUS.NEW) fail_(lang, 'NOT_PENDING');
+    if (v[C.PAY - 1] === PAY.PAID) fail_(lang, 'PAID_CHG');
+    let touched = 0;
+    const qty = {}, req = [];
+    old.forEach(it => {
+      const p = byId[it.id], c = changes.filter(x => x && String(x.id) === String(it.id) && String(x.sweet) === String(it.sweet))[0];
+      if (!c || !p || !closedReason_(p)) { req.push({ id: it.id, sweet: it.sweet, qty: it.qty }); return; }
+      touched++;
+      if (!c.newId) return;
+      const n = byId[String(c.newId)];
+      if (!n || n.stock <= 0) fail_(lang, 'SOLD_OUT_NEW');
+      const sweet = n.sweetness.length ? String(c.newSweet) : '';
+      if (n.sweetness.length && n.sweetness.indexOf(sweet) < 0) fail_(lang, 'SWEET', pname_(n, lang));
+      req.push({ id: n.id, sweet: sweet, qty: it.qty });
+      qty[n.id] = 0;
+    });
+    if (!touched) fail_(lang, 'REOPENED');
+    if (!req.length) fail_(lang, 'EMPTY');
+    req.forEach(r => { if (r.id in qty) qty[r.id] += r.qty; });
+    Object.keys(qty).forEach(k => { if (qty[k] > byId[k].stock) fail_(lang, 'STOCK', pname_(byId[k], lang), byId[k].stock); });
+    return req;
+  }, 'ลูกค้าเปลี่ยนเมนูเอง');
+}
+
+/** แกนกลางของการเปลี่ยนเมนู — build(แถวออเดอร์, รายการเดิม, เมนูตามรหัส) คืนรายการใหม่ทั้งหมด (เรียกภายใน lock) */
+function changeItems_(id, build, label) {
   const s = readSettings_();
   const byId = {};
   loadProducts_().forEach(p => { byId[p.id] = p; });
@@ -461,9 +510,13 @@ function adminChangeItems(token, id, req) {
     if (!row) throw new Error('ไม่พบออเดอร์ ' + id);
     const sh = orderSheet_();
     const v = sh.getRange(row, 1, 1, ORDER_HEADERS.length).getValues()[0];
-    if (v[C.STATUS - 1] === STATUS.CANCEL) throw new Error('ออเดอร์นี้ถูกยกเลิกแล้ว เปลี่ยนเมนูไม่ได้');
     let old = [];
     try { old = JSON.parse(v[C.ITEMS - 1] || '[]'); } catch (e) { old = []; }
+    let req = build(v, old, byId);
+    if (v[C.STATUS - 1] === STATUS.CANCEL) throw new Error('ออเดอร์นี้ถูกยกเลิกแล้ว เปลี่ยนเมนูไม่ได้');
+    req = Array.isArray(req) ? req : [];
+    if (!req.length) throw new Error('ต้องมีอย่างน้อย 1 รายการ (ถ้าไม่เอาแล้วให้ยกเลิกออเดอร์แทน)');
+    if (req.length > MAX_LINES) throw new Error('รายการมากเกินไป');
 
     const merged = {}, items = [], qtyById = {}, oldQty = {};
     old.forEach(it => { oldQty[it.id] = (oldQty[it.id] || 0) + it.qty; });
@@ -504,7 +557,7 @@ function adminChangeItems(token, id, req) {
     const paidBefore = wasPaid && t.extra !== oldExtra ? oldExtra : 0;
     const prev = String(v[C.STAFF_NOTE - 1] || '').trim();
     const note = clean_((paidBefore ? 'รับเงินไว้แล้ว ' + money_(paidBefore) + ' บาท · ' : '') +
-      'เปลี่ยนเมนู: ' + brief(old) + ' → ' + brief(items) + (prev ? ' · ' + prev : ''), 300);
+      label + ': ' + brief(old) + ' → ' + brief(items) + (prev ? ' · ' + prev : ''), 300);
 
     if (sh.getRange(1, C.STAFF_NOTE).getValue() === '') sh.getRange(1, C.STAFF_NOTE).setValue(ORDER_HEADERS[C.STAFF_NOTE - 1]).setFontWeight('bold');
     sh.getRange(row, C.TEXT, 1, 5).setValues([[items.map(itemLine_).join('\n'), t.qty, t.total, t.company, t.extra]]);
@@ -837,7 +890,7 @@ function adminTranslationStatus(token) {
 function adminReportHtml(token, from, to) {
   requireAdmin_(token);
   const range = checkRange_(from, to);
-  const orders = readOrders_(range.from, range.to);
+  const orders = markClosed_(readOrders_(range.from, range.to));
   return buildReportHtml_(orders, summarize_(orders), readSettings_(), range.from, range.to, true);
 }
 
@@ -845,7 +898,7 @@ function adminReportHtml(token, from, to) {
 function adminExportPdf(token, from, to) {
   requireAdmin_(token);
   const range = checkRange_(from, to);
-  const orders = readOrders_(range.from, range.to);
+  const orders = markClosed_(readOrders_(range.from, range.to));
   const html = buildReportHtml_(orders, summarize_(orders), readSettings_(), range.from, range.to, false);
   const name = 'order-report_' + range.from + (range.to !== range.from ? '_to_' + range.to : '') + '.pdf';
   const pdf = Utilities.newBlob(html, 'text/html', 'report.html').getAs('application/pdf');
@@ -944,6 +997,23 @@ function loadProducts_() {
     }));
 }
 
+/** เหตุผลที่สั่งเมนูนี้ไม่ได้ ('' = สั่งได้) */
+function closedReason_(p) { return p.closed || (p.sheetStock <= 0 ? PSTATE.SOLD : ''); }
+
+/** ติดเครื่องหมายออเดอร์ "รอทำ" ที่มีเมนูปิดแล้ว: it.closed = เหตุผล, o.needsChange = true */
+function markClosed_(orders) {
+  if (!orders.some(o => o.status === STATUS.NEW)) return orders;
+  const why = {};
+  loadProducts_().forEach(p => { const r = closedReason_(p); if (r) why[p.id] = r; });
+  orders.forEach(o => {
+    if (o.status !== STATUS.NEW) return;
+    o.items.forEach(it => { if (why[it.id]) { it.closed = why[it.id]; o.needsChange = true; } });
+  });
+  return orders;
+}
+
+function daysAgo_(n) { return fmt_(new Date(Date.now() - n * 86400000), 'yyyy-MM-dd'); }
+
 /** เลขคอลัมน์ "สถานะเมนู" (หาจากหัวตาราง ไม่ทับคอลัมน์ที่มีอยู่แล้ว) · create = สร้างถ้ายังไม่มี · คืน 0 ถ้าไม่มี */
 function statusCol_(sh, create) {
   const head = sh.getRange(1, 1, 1, sh.getMaxColumns()).getValues()[0].map(x => String(x).trim());
@@ -970,6 +1040,7 @@ const MSG = {
   NAME:      { th: 'กรุณาใส่ชื่อผู้สั่ง', en: 'Please enter your name.', ja: 'お名前を入力してください。' },
   EMPTY:     { th: 'ยังไม่มีสินค้าในตะกร้า', en: 'Your cart is empty.', ja: 'カートが空です。' },
   TOO_MANY:  { th: 'รายการในตะกร้ามากเกินไป', en: 'Too many items in the cart.', ja: 'カートの商品が多すぎます。' },
+  SOLD_OUT_NEW: { th: 'เมนูที่เลือกหมดพอดี กรุณาเลือกเมนูอื่น', en: 'That item has just sold out. Please choose another.', ja: '選択したメニューは売り切れました。別のメニューをお選びください。' },
   SOLD_OUT:  { th: 'มีเมนูที่หมดแล้วในตะกร้า กรุณาลบออกแล้วสั่งใหม่', en: 'An item in your cart is sold out. Please remove it and try again.', ja: 'カート内に売り切れの商品があります。削除してから再度ご注文ください。' },
   QTY:       { th: 'จำนวนของ "{0}" ไม่ถูกต้อง', en: 'Invalid quantity for "{0}".', ja: '「{0}」の数量が正しくありません。' },
   SWEET:     { th: 'กรุณาเลือกระดับความหวานของ "{0}"', en: 'Please choose a sweetness level for "{0}".', ja: '「{0}」の甘さを選んでください。' },
@@ -977,6 +1048,8 @@ const MSG = {
   BAD_ID:    { th: 'รหัสออเดอร์ไม่ถูกต้อง', en: 'Invalid order number.', ja: '注文番号が正しくありません。' },
   NOT_FOUND: { th: 'ไม่พบออเดอร์นี้', en: 'Order not found.', ja: '注文が見つかりません。' },
   NOT_PENDING: { th: 'ออเดอร์นี้ทำเสร็จหรือถูกยกเลิกไปแล้ว จึงยกเลิกไม่ได้', en: 'This order is already completed or cancelled, so it can no longer be cancelled.', ja: 'この注文はすでに完成またはキャンセル済みのため、キャンセルできません。' },
+  REOPENED:  { th: 'เมนูในออเดอร์นี้กลับมาขายแล้วหรือถูกเปลี่ยนไปแล้ว ไม่ต้องเปลี่ยนเมนู', en: 'This item is available again or was already changed, so no change is needed.', ja: 'このメニューは再び提供中か、すでに変更済みです。変更は不要です。' },
+  PAID_CHG:  { th: 'ออเดอร์นี้จ่ายส่วนต่างแล้ว กรุณาติดต่อพนักงานเพื่อเปลี่ยนเมนู', en: 'You have already paid for this order. Please ask the staff to change it.', ja: 'この注文は支払い済みです。変更はスタッフにお申し付けください。' },
   PAID:      { th: 'ออเดอร์นี้จ่ายส่วนต่างแล้ว กรุณาติดต่อพนักงานเพื่อยกเลิก', en: 'You have already paid for this order. Please ask the staff to cancel it.', ja: 'この注文は支払い済みです。キャンセルはスタッフにお申し付けください。' }
 };
 
@@ -1287,7 +1360,8 @@ function readOrders_(from, to) {
       queue: num_(r[C.QUEUE - 1]), name: String(r[C.NAME - 1]), phone: String(r[C.PHONE - 1]),
       note: String(r[C.NOTE - 1]), items: items, qty: num_(r[C.QTY - 1]),
       total: num_(r[C.TOTAL - 1]), company: num_(r[C.COMPANY - 1]), extra: num_(r[C.EXTRA - 1]),
-      status: String(r[C.STATUS - 1]) || STATUS.NEW, pay: String(r[C.PAY - 1]) || PAY.NONE,
+      status: String(r[C.STATUS - 1]) || STATUS.NEW, 
+      pay: r[C.PAY - 1] === PAY.PAID ? PAY.PAID : num_(r[C.EXTRA - 1]) > 0 ? PAY.UNPAID : PAY.NONE,   // มีส่วนต่างแต่ช่องชำระว่าง/"-" = ยังไม่จ่าย
       lang: String(r[C.LANG - 1] || 'th'), staffNote: String(r[C.STAFF_NOTE - 1] || '')
     });
   });
@@ -1349,14 +1423,14 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
 
   const orderRows = orders.map(o => {
     const cancel = o.status === STATUS.CANCEL;
-    const items = o.items.map(it => esc_(it.name) + (it.sweet !== '' ? ' <span class="sw">หวาน ' + esc_(it.sweet) + '%</span>' : '') +
+    const items = o.items.map(it => (it.closed ? '<span class="cl">⚠ ' + esc_(it.closed) + '</span> ' : '') + esc_(it.name) + (it.sweet !== '' ? ' <span class="sw">หวาน ' + esc_(it.sweet) + '%</span>' : '') +
       ' × ' + it.qty).join('<br>');
-    return '<tr class="' + (cancel ? 'cancel' : '') + '">' +
+    return '<tr class="' + (cancel ? 'cancel' : o.needsChange ? 'chg' : '') + '">' +
       '<td class="c">' + (multiDay ? esc_(o.day.slice(8) + '/' + o.day.slice(5, 7)) + '<br>' : '') + '#' + o.queue + '</td>' +
       '<td class="c">' + esc_(o.time) + '</td>' +
       '<td>' + esc_(o.name) + (o.note ? '<div class="note">' + esc_(o.note) + '</div>' : '') + '</td>' +
       '<td>' + items + '</td>' +
-      '<td class="snote">' + (o.staffNote ? esc_(o.staffNote) : '') + '</td>' +
+      '<td class="snote">' + (o.needsChange ? '<b>ต้องเปลี่ยนเมนูหรือยกเลิก</b>' + (o.staffNote ? '<br>' : '') : '') + (o.staffNote ? esc_(o.staffNote) : '') + '</td>' +
       '<td class="r">' + money_(o.total) + '</td>' +
       (hasBudget ? '<td class="r">' + money_(o.company) + '</td>' : '') +
       '<td class="r b">' + (o.extra > 0 ? money_(o.extra) : '-') + '</td>' +
@@ -1385,6 +1459,7 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
     'table.t td{border-bottom:1px solid #ddd;padding:5px 6px;vertical-align:top}' +
     'table.t tfoot td{border-top:2px solid #2f6b4f;font-weight:700;background:#f3f7f5}' +
     '.c,table.t th.c{text-align:center}.r,table.t th.r{text-align:right}.b{font-weight:700}.sw{color:#a0602a;font-size:11px}' +
+    'tr.chg td{background:#fdecec}.cl{color:#c62828;font-weight:700;font-size:11px}.alert{margin:10px 0 0;padding:7px 10px;border:1px solid #e57373;border-radius:6px;background:#fdecec;color:#b71c1c;font-weight:700}' +
     '.note{color:#777;font-size:11px}.snote{color:#b45309;font-size:11px;max-width:160px}.cancel td{color:#aaa;text-decoration:line-through}' +
     '.stats{width:100%;border-collapse:separate;border-spacing:6px;margin:10px -6px 0}' +
     '.stats td{border:1px solid #d9e4de;border-radius:6px;padding:6px 8px;background:#f7faf8}' +
@@ -1402,6 +1477,8 @@ function buildReportHtml_(orders, sum, s, from, to, forPrint) {
     stat(hasBudget ? 'ส่วนต่างผู้สั่งจ่าย' : 'ผู้สั่งจ่าย', money_(sum.extra)) +
     stat('ยังไม่ได้รับ', money_(sum.extraUnpaid)) + '</tr></table>' +
 
+    (orders.some(o => o.needsChange) ? '<div class="alert">⚠ มี ' + orders.filter(o => o.needsChange).length + ' ออเดอร์ที่เมนูปิดแล้ว ต้องเปลี่ยนเมนูหรือยกเลิก: ' +
+      orders.filter(o => o.needsChange).map(o => (multiDay ? esc_(o.day.slice(8) + '/' + o.day.slice(5, 7)) + ' ' : '') + '#' + o.queue + ' ' + esc_(o.name)).join(', ') + '</div>' : '') +
     '<h2>รายการออเดอร์</h2><table class="t"><thead><tr><th class="c">คิว</th><th class="c">เวลา</th><th>ผู้สั่ง</th>' +
     '<th>เมนู / ความหวาน / จำนวน</th><th>หมายเหตุร้าน</th><th class="r">ยอดรวม</th>' + (hasBudget ? '<th class="r">บริษัทจ่าย</th>' : '') +
     '<th class="r">ส่วนต่าง</th><th class="c">ชำระ</th></tr></thead><tbody>' +

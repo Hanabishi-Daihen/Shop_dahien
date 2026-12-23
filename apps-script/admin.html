@@ -122,6 +122,22 @@
     .empty { text-align: center; color: var(--muted); padding: 50px 20px; grid-column: 1 / -1; }
     .empty i { font-size: 36px; opacity: .4; display: block; margin-bottom: 8px; }
     @media (max-width: 640px) { .hide-sm { display: none; } }
+    .pd-row { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+    .pd-row:first-child { border-top: 0; }
+    .pd-row img, .pf-img img { width: 52px; height: 52px; object-fit: contain; background: var(--surface-2); border-radius: 10px; }
+    .pd-row.off img { filter: grayscale(1); opacity: .5; }
+    .pd-row small { color: var(--muted); }
+    .pd-row select { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: 13.5px; font-weight: 600; background: var(--brand-soft); color: var(--brand); }
+    .pd-row.off select { background: var(--danger-soft); color: var(--danger); }
+    @media (max-width: 560px) { .pd-row { grid-template-columns: 44px 1fr auto; gap: 8px 10px; padding: 10px 12px; } .pd-row img { width: 44px; height: 44px; } .pd-row select { grid-column: 2 / -1; grid-row: 2; } }
+    .pf { text-align: left; font-size: 14px; }
+    .pf .input { font-size: 15px; }
+    .pf-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .pf-img { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+    .pf-img img { width: 96px; height: 96px; flex: none; }
+    .pf-lv { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .pf-lv label { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+    .pf-lv label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: #8a4f1c; font-weight: 600; }
     .rs-head { padding: 14px 16px; }
     .rs-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
     .rs-big { font-size: 26px; font-weight: 700; }
@@ -206,6 +222,7 @@
       <nav class="tabs" id="tabs">
         <button class="tab on" data-tab="orders" type="button"><i class="fa-solid fa-receipt"></i> ออเดอร์<span class="cnt hidden" id="pendingCnt"></span></button>
         <button class="tab" data-tab="menu" type="button"><i class="fa-solid fa-mug-hot"></i> สรุปเมนู</button>
+        <button class="tab" data-tab="products" type="button"><i class="fa-solid fa-list-check"></i> จัดการเมนู</button>
         <button class="tab" data-tab="people" type="button"><i class="fa-solid fa-coins"></i> ส่วนต่างรายคน</button>
         <button class="tab" data-tab="roster" type="button"><i class="fa-solid fa-user-check"></i> เช็กรายชื่อ</button>
         <button class="tab" data-tab="settings" type="button"><i class="fa-solid fa-gear"></i> ตั้งค่า</button>
@@ -236,6 +253,17 @@
       </section>
 
       <!-- ตั้งค่า -->
+      <!-- จัดการเมนู -->
+      <section data-panel="products" class="hidden">
+        <div class="subbar">
+          <button class="btn btn-sm" id="btnAddProduct" type="button"><i class="fa-solid fa-plus"></i> เพิ่มเมนู</button>
+          <input class="input" id="pdQ" type="search" placeholder="ค้นหาเมนู" aria-label="ค้นหาเมนู">
+          <select class="input" id="pdCat" aria-label="หมวดหมู่"></select>
+          <span id="pdFilter" style="display:inline-flex;gap:8px;flex-wrap:wrap"></span>
+        </div>
+        <div class="panel" id="pdList"></div>
+      </section>
+
       <!-- เช็กรายชื่อ -->
       <section data-panel="roster" class="hidden">
         <div class="panel rs-head">
@@ -591,7 +619,7 @@
       Swal.fire({ title: 'กำลังโหลดเมนู…', didOpen: function () { Swal.showLoading(); } });
       run('getMenu').then(function (menu) {
         // เมนูเดิมในออเดอร์เลือกคงไว้ได้เสมอ (ราคาเดิม) ถึงจะหมดหรือถูกลบจากชีตแล้ว
-        var prods = {}, list = menu.products.slice();
+        var prods = {}, list = menu.products.filter(function (p) { return !p.closed; });
         list.forEach(function (p) { prods[p.id] = p; });
         o.items.forEach(function (it) {
           var p = prods[it.id], lv = p ? p.sweetness.slice() : [];
@@ -722,6 +750,124 @@
       var ids = (A.visibleCancelled || []).slice();   // ตรงกับที่เห็นบนจอ (รวมผลการค้นหา)
       if (ids.length) confirmDelete(ids, 'ลบออเดอร์ที่ยกเลิกทั้งหมด ' + ids.length + ' รายการ?');
     });
+
+    // ── จัดการเมนู ──
+    var PSTATES = [['เปิดขาย', '✓ เปิดขาย'], ['วัตถุดิบหมด', 'ปิด: วัตถุดิบหมด'], ['Sold out', 'ปิด: Sold out'], ['ไม่ทำเมนูนี้', 'ซ่อน: ไม่ทำเมนูนี้']];
+    var NOIMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f3efe9"/><text x="50" y="62" font-size="34" text-anchor="middle">☕</text></svg>');
+    A.pdState = 'all';
+    // รูปที่โหลดไม่ได้ (error ไม่ bubble จึงดักแบบ capture)
+    document.addEventListener('error', function (e) { var i = e.target; if (i.tagName === 'IMG' && i.hasAttribute('data-pimg') && i.src !== NOIMG) i.src = NOIMG; }, true);
+    function isOff(p) { return !!p.closed || p.stock <= 0; }
+    function loadProducts(silent) {
+      if (!silent) $('pdList').innerHTML = '<div class="empty"><i class="fa-solid fa-spinner fa-spin"></i>กำลังโหลด…</div>';
+      return run('adminListProducts', A.token).then(function (r) { A.products = r.products; A.cats = r.categories; renderProducts(); })
+        .catch(function (e) { toast(errMsg(e), true); });
+    }
+    function renderProducts() {
+      if (!A.products) return;
+      var sel = $('pdCat').value, q = $('pdQ').value.trim().toLowerCase();
+      if (A.cats.indexOf(sel) < 0) sel = '';
+      $('pdCat').innerHTML = '<option value="">ทุกหมวดหมู่</option>' + A.cats.map(function (c) { return '<option value="' + esc(c) + '"' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+      var off = A.products.filter(isOff).length;
+      $('pdFilter').innerHTML = [['all', 'ทั้งหมด', A.products.length], ['on', 'เปิดขาย', A.products.length - off], ['off', 'ปิดอยู่', off]].map(function (f) {
+        return '<button type="button" class="chip' + (A.pdState === f[0] ? ' on' : '') + '" data-pf="' + f[0] + '">' + f[1] + ' ' + f[2] + '</button>';
+      }).join('');
+      var list = A.products.filter(function (p) {
+        return (!sel || p.category === sel) && (!q || p.name.toLowerCase().indexOf(q) >= 0) && (A.pdState === 'all' || isOff(p) === (A.pdState === 'off'));
+      });
+      $('pdList').innerHTML = list.length ? list.map(function (p) {
+        var cur = p.closed || (p.stock <= 0 ? '0' : 'เปิดขาย');
+        var opts = PSTATES.slice();
+        if (cur === '0') opts.push(['0', 'ซ่อน: stock เป็น 0']);
+        else if (!opts.some(function (x) { return x[0] === cur; })) opts.push([cur, 'ปิด: ' + cur]);
+        return '<div class="pd-row' + (isOff(p) ? ' off' : '') + '" data-id="' + esc(p.id) + '"><img data-pimg loading="lazy" alt="" src="' + esc(p.image || NOIMG) + '">' +
+          '<div><b>' + esc(p.name) + '</b><br><small>' + baht(p.price) + ' บาท · ' + esc(p.category || 'ไม่มีหมวดหมู่') + '</small></div>' +
+          '<select aria-label="สถานะ ' + esc(p.name) + '"' + (A.busy['p' + p.id] ? ' disabled' : '') + '>' + opts.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-pedit aria-label="แก้ไข ' + esc(p.name) + '"><i class="fa-solid fa-pen"></i> แก้ไข</button></div>';
+      }).join('') : '<div class="empty"><i class="fa-solid fa-mug-saucer"></i>ไม่พบเมนู</div>';
+    }
+    function productOf(el) { var id = el.closest('.pd-row').getAttribute('data-id'); return A.products.filter(function (p) { return p.id === id; })[0]; }
+    $('pdQ').addEventListener('input', renderProducts);
+    $('pdCat').addEventListener('change', renderProducts);
+    $('pdFilter').addEventListener('click', function (e) { var b = e.target.closest('[data-pf]'); if (b) { A.pdState = b.getAttribute('data-pf'); renderProducts(); } });
+    $('pdList').addEventListener('change', function (e) {
+      if (e.target.tagName !== 'SELECT') return;
+      var p = productOf(e.target), v = e.target.value;
+      A.busy['p' + p.id] = true; e.target.disabled = true;
+      run('adminSetProductState', A.token, p.id, v).then(function (r) {
+        p.closed = r.closed; p.stock = r.stock;
+        toast(r.closed ? 'ปิด "' + p.name + '" แล้ว (' + r.closed + ')' : 'เปิดขาย "' + p.name + '" แล้ว');
+      }).catch(function (err) { toast(errMsg(err), true); })
+        .then(function () { delete A.busy['p' + p.id]; renderProducts(); });
+    });
+    $('pdList').addEventListener('click', function (e) { var b = e.target.closest('[data-pedit]'); if (b) editProduct(productOf(b)); });
+    $('btnAddProduct').addEventListener('click', function () { if (A.products) editProduct(null); });
+
+    /** ย่อรูปให้ด้านยาวไม่เกิน 800px ก่อนอัปโหลด (PNG/WebP เก็บพื้นหลังโปร่งใสไว้) */
+    function shrinkImage(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          var k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var mime = /png|webp/.test(file.type) ? 'image/png' : 'image/jpeg', data = c.toDataURL(mime, .88);
+          resolve({ mime: mime, base64: data.split(',')[1], preview: data });
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('เปิดรูปนี้ไม่ได้ — ใช้ไฟล์ JPG, PNG หรือ WebP')); };
+        img.src = url;
+      });
+    }
+
+    function editProduct(p) {
+      var image = null, reading = null, lv = ['0', '25', '50', '75', '100', '125'], cur = p ? p.sweetness : [];
+      cur.forEach(function (x) { if (lv.indexOf(x) < 0) lv.push(x); });
+      lv.sort(function (a, b) { return a - b; });
+      var NEW = '__new__';
+      Swal.fire({
+        title: p ? 'แก้ไขเมนู' : 'เพิ่มเมนู', width: 560,
+        html: '<div class="pf"><div class="pf-img"><img data-pimg id="pfPrev" alt="ตัวอย่างรูป" src="' + esc((p && p.image) || NOIMG) + '"><div style="flex:1;min-width:0">' +
+          '<label class="btn btn-soft btn-sm"><i class="fa-solid fa-image"></i> เลือกรูป<input type="file" id="pfFile" accept="image/jpeg,image/png,image/webp" class="sr-only"></label>' +
+          '<input class="input" id="pfUrl" style="margin-top:8px;font-size:13px" placeholder="หรือวางลิงก์รูป https://…" aria-label="ลิงก์รูป" value="' + esc(p ? p.image : '') + '"></div></div>' +
+          '<label class="field"><span>ชื่อเมนู *</span><input class="input" id="pfName" maxlength="100" value="' + esc(p ? p.name : '') + '" placeholder="เช่น ลาเต้ (เย็น)"></label>' +
+          '<div class="pf-2"><label class="field"><span>ราคา (บาท) *</span><input class="input" id="pfPrice" type="number" min="1" step="any" inputmode="decimal" value="' + (p ? p.price : '') + '"></label>' +
+          '<label class="field"><span>หน่วย</span><input class="input" id="pfUnit" maxlength="60" value="' + esc(p ? p.unit : 'แก้ว') + '" placeholder="แก้ว / ชิ้น / ขวด"></label></div>' +
+          '<label class="field"><span>หมวดหมู่ *</span><select class="input" id="pfCat"><option value="">เลือกหมวดหมู่…</option>' + A.cats.map(function (c) { return '<option value="' + esc(c) + '"' + (p && p.category === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="' + NEW + '">+ สร้างหมวดหมู่ใหม่…</option></select></label>' +
+          '<input class="input hidden" id="pfNewCat" maxlength="60" placeholder="ชื่อหมวดหมู่ใหม่" aria-label="ชื่อหมวดหมู่ใหม่" style="margin-bottom:12px">' +
+          '<div class="field" style="margin-bottom:6px"><span>ระดับความหวานที่เลือกได้ <small>(ไม่เลือก = ไม่มีตัวเลือก เช่น ขนม)</small></span></div><div class="pf-lv" id="pfLv">' +
+          lv.map(function (x) { return '<label><input type="checkbox" class="sr-only" value="' + esc(x) + '"' + (cur.indexOf(x) >= 0 ? ' checked' : '') + '>' + esc(x) + '%</label>'; }).join('') + '</div>' +
+          '<label class="field"><span>คำอธิบาย</span><textarea class="input" id="pfDesc" maxlength="300" rows="2">' + esc(p ? p.desc : '') + '</textarea></label>' +
+          '<small style="color:var(--muted)">ชื่อภาษาอังกฤษ/ญี่ปุ่นแปลให้อัตโนมัติ · รูปที่อัปโหลดเก็บใน Google Drive ของร้าน และใครที่มีลิงก์ก็เปิดดูได้</small></div>',
+        showCancelButton: true, confirmButtonText: p ? 'บันทึก' : 'เพิ่มเมนู', cancelButtonText: 'ปิด', showLoaderOnConfirm: true,
+        allowOutsideClick: false,
+        didOpen: function () {
+          $('pfFile').addEventListener('change', function () {
+            var f = this.files[0]; if (!f) return;
+            Swal.resetValidationMessage();
+            reading = shrinkImage(f).then(function (r) { image = r; $('pfPrev').src = r.preview; $('pfUrl').value = ''; })
+              .catch(function (e) { image = null; $('pfFile').value = ''; Swal.showValidationMessage(esc(errMsg(e))); });
+          });
+          $('pfUrl').addEventListener('input', function () { image = null; $('pfFile').value = ''; $('pfPrev').src = this.value.trim() || NOIMG; });
+          $('pfCat').addEventListener('change', function () { var n = this.value === NEW; $('pfNewCat').classList.toggle('hidden', !n); if (n) $('pfNewCat').focus(); });
+        },
+        preConfirm: function () {
+          return Promise.resolve(reading).then(function () {
+            var cat = $('pfCat').value === NEW ? $('pfNewCat').value.trim() : $('pfCat').value;
+            var d = { id: p ? p.id : '', name: $('pfName').value.trim(), price: Number($('pfPrice').value), unit: $('pfUnit').value, category: cat, desc: $('pfDesc').value,
+              imageUrl: $('pfUrl').value.trim(), image: image ? { mime: image.mime, base64: image.base64 } : null,
+              sweetness: Array.prototype.map.call(document.querySelectorAll('#pfLv input:checked'), function (x) { return x.value; }) };
+            var bad = !d.name ? 'กรุณาใส่ชื่อเมนู' : !(d.price > 0) ? 'กรุณาใส่ราคา' : !cat ? 'กรุณาเลือกหมวดหมู่' : '';
+            if (bad) { Swal.showValidationMessage(bad); return false; }
+            return run('adminSaveProduct', A.token, d);
+          }).catch(function (e) { Swal.showValidationMessage(esc(errMsg(e))); return false; });
+        }
+      }).then(function (r) {
+        if (!r.isConfirmed) return;
+        toast((r.value.isNew ? 'เพิ่มเมนูแล้ว' : 'บันทึกเมนูแล้ว') + (r.value.translated ? '' : ' (ยังแปลชื่อไม่ได้ ลองกด "แปลเมนูอัตโนมัติ" ในตั้งค่า)'));
+        return loadProducts(true);
+      });
+    }
 
     // ── เช็กรายชื่อ ──
     A.rsDept = '';
@@ -875,6 +1021,7 @@
       var b = e.target.closest('.tab');
       if (b && b.getAttribute('data-tab') === 'settings') loadTrStatus();
       if (b && b.getAttribute('data-tab') === 'roster') loadRoster(!!A.roster);
+      if (b && b.getAttribute('data-tab') === 'products') loadProducts(!!A.products);
     });
 
     $('btnTranslate').addEventListener('click', function () {

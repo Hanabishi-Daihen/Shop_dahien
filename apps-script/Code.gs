@@ -34,6 +34,10 @@ const DEFAULT_ADMIN_PASSWORD = 'Control123456';
 const LANGS = ['th', 'en', 'ja'];
 
 const STATUS = { NEW: 'รอทำ', DONE: 'เสร็จแล้ว', CANCEL: 'ยกเลิก' };
+// สถานะเมนู (คอลัมน์ "สถานะเมนู" ในชีตรายการสินค้า): ว่าง/เปิดขาย = ขาย · HIDDEN = ไม่แสดงหน้าร้าน · ข้อความอื่น = แสดงเป็นเมนูที่หมด สั่งไม่ได้
+const PSTATE = { OPEN: 'เปิดขาย', NO_INGR: 'วัตถุดิบหมด', SOLD: 'Sold out', HIDDEN: 'ไม่ทำเมนูนี้' };
+const PSTATE_HEADER = 'สถานะเมนู';
+const IMAGE_FOLDER = 'รูปเมนูร้าน (เว็บสั่งเครื่องดื่ม)';
 const PAY = { NONE: '-', UNPAID: 'ยังไม่จ่าย', PAID: 'จ่ายแล้ว' };
 
 const ORDER_HEADERS = ['วันที่เวลา', 'วันที่', 'เลขคิว', 'ชื่อผู้สั่ง', 'เบอร์โทร', 'หมายเหตุ',
@@ -109,7 +113,8 @@ function setup() {
 
 /** โหลดเมนู + หมวดหมู่ + การตั้งค่า ในการเรียกครั้งเดียว */
 function getMenu() {
-  const products = loadProducts_().filter(p => p.stock > 0);
+  // เมนูที่ปิดเพราะของหมดยังแสดงอยู่ (stock = 0 + closed) ส่วนเมนูที่ซ่อน/stock 0 ในชีตไม่ส่งไปหน้าร้าน
+  const products = loadProducts_().filter(p => p.stock > 0 || (p.closed && p.closed !== PSTATE.HIDDEN && p.sheetStock > 0));
   const used = {};
   products.forEach(p => { used[p.category] = true; });
   return {
@@ -685,6 +690,143 @@ function adminTranslateMenu(token) {
   return r;
 }
 
+/*💥  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱  จัดการเมนู  ▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱▰▱ 💥*/
+
+/** เมนูทั้งหมด (รวมที่ปิด/ซ่อน) + หมวดหมู่ สำหรับหน้าแอดมิน */
+function adminListProducts(token) {
+  requireAdmin_(token);
+  const cats = loadCategories_().map(c => c.name);
+  const products = loadProducts_().map(p => {
+    if (p.category && cats.indexOf(p.category) < 0) cats.push(p.category);
+    return { id: p.id, name: p.name, price: p.price, unit: p.unit, stock: p.sheetStock, image: p.image, desc: p.desc,
+      category: p.category, sweetness: p.sweetness, closed: p.closed };
+  });
+  return { products: products, categories: cats };
+}
+
+function productRow_(sh, id) {
+  if (sh.getLastRow() < 2) return 0;
+  const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]).trim() === String(id)) return i + 2;
+  return 0;
+}
+
+/** เปิด/ปิดเมนู — state = ค่าใน PSTATE · เปิดเมนูที่ stock เป็น 0 จะตั้ง stock เป็น 100 ให้ */
+function adminSetProductState(token, id, state) {
+  requireAdmin_(token);
+  if (Object.keys(PSTATE).map(k => PSTATE[k]).indexOf(state) < 0) throw new Error('สถานะเมนูไม่ถูกต้อง');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss_().getSheetByName(SH.PRODUCT);
+    const row = sh ? productRow_(sh, id) : 0;
+    if (!row) throw new Error('ไม่พบเมนูนี้');
+    const open = state === PSTATE.OPEN;
+    sh.getRange(row, statusCol_(sh, true)).setValue(open ? '' : state);
+    if (open && num_(sh.getRange(row, 5).getValue()) <= 0) sh.getRange(row, 5).setValue(100);
+    return { id: String(id), closed: open ? '' : state, stock: num_(sh.getRange(row, 5).getValue()) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** บันทึกรูปลง Google Drive ของเจ้าของร้าน และเปิดให้ทุกคนที่มีลิงก์ดูได้ (จำเป็นเพื่อให้ลูกค้าเห็นรูป) */
+function saveImage_(img, name) {
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[img && img.mime];
+  if (!ext || typeof img.base64 !== 'string') throw new Error('รองรับเฉพาะรูป JPG, PNG หรือ WebP');
+  if (img.base64.length > 4000000) throw new Error('รูปใหญ่เกินไป (สูงสุดประมาณ 3 MB)');
+  const blob = Utilities.newBlob(Utilities.base64Decode(img.base64), img.mime, name.replace(/[\\/:*?"<>|]/g, ' ').trim() + '.' + ext);
+  const it = DriveApp.getFoldersByName(IMAGE_FOLDER);
+  const file = (it.hasNext() ? it.next() : DriveApp.createFolder(IMAGE_FOLDER)).createFile(blob);
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {
+    file.setTrashed(true);
+    throw new Error('บัญชี Google นี้ไม่อนุญาตให้แชร์รูปแบบสาธารณะ — ใช้ช่อง "ลิงก์รูป" แทน');
+  }
+  return { file: file, url: 'https://lh3.googleusercontent.com/d/' + file.getId() };
+}
+
+/**
+ * เพิ่มเมนูใหม่ (ไม่มี d.id) หรือแก้เมนูเดิม
+ * d = { id?, name, price, category, unit, desc, sweetness: ['0','50'], imageUrl, image?: { mime, base64 } }
+ * แก้เมนูเดิม: เขียนเฉพาะช่องที่เปลี่ยน · ถ้าเปลี่ยนชื่อ/คำอธิบาย จะแปล EN/JA ให้ใหม่
+ */
+function adminSaveProduct(token, d) {
+  requireAdmin_(token);
+  d = d || {};
+  const f = { name: clean_(d.name, 100), price: r2_(Number(d.price)), category: clean_(d.category, 60), unit: clean_(d.unit, 60),
+    desc: clean_(d.desc, 300), image: String(d.imageUrl || '').trim() };
+  if (!f.name) throw new Error('กรุณาใส่ชื่อเมนู');
+  if (!(f.price > 0 && f.price <= 100000)) throw new Error('ราคาไม่ถูกต้อง');
+  if (!f.category) throw new Error('กรุณาเลือกหมวดหมู่');
+  const levels = (Array.isArray(d.sweetness) ? d.sweetness : []).map(x => String(x).replace('%', '').trim()).filter(x => x !== '');
+  if (levels.some(x => !/^\d{1,3}$/.test(x))) throw new Error('ระดับความหวานต้องเป็นตัวเลข');
+  f.sweet = levels.filter((x, i) => levels.indexOf(x) === i).sort((a, b) => a - b).join(', ');
+  const isNew = !d.id;
+  const cur = isNew ? null : loadProducts_().filter(p => p.id === String(d.id))[0];
+  if (!isNew && !cur) throw new Error('ไม่พบเมนูนี้');
+  if (f.image && !/^https:\/\/\S+$/i.test(f.image) && !(cur && f.image === cur.image)) throw new Error('ลิงก์รูปต้องขึ้นต้นด้วย https://');
+
+  // แปลและอัปโหลดก่อนเข้า lock (ช้า) จะได้ไม่ขวางการสั่งซื้อ
+  const tr = (text, was) => was === text ? null : ['en', 'ja'].map(l => translateCached_(text, l));
+  const nameTr = tr(f.name, cur && clean_(cur.name, 100)), descTr = tr(skipDesc_(f.desc) ? '' : f.desc, cur && clean_(cur.desc, 300));
+  const newCat = loadCategories_().every(c => c.name !== f.category);
+  const catTr = newCat ? ['en', 'ja'].map(l => translateCached_(f.category, l)) : null;
+  ensureI18nHeaders_();
+  const up = d.image ? saveImage_(d.image, f.name) : null;
+  if (up) f.image = up.url;
+
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    const sh = ss_().getSheetByName(SH.PRODUCT);
+    if (!sh) throw new Error('ไม่พบชีต ' + SH.PRODUCT);
+    const sweetCell = f.sweet ? "'" + f.sweet : '';   // กันชีตอ่าน "25, 50" เป็นตัวเลข
+    let id = String(d.id || ''), row;
+    if (isNew) {
+      const props = PropertiesService.getScriptProperties();
+      const ids = sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+      const next = ids.reduce((m, r) => Math.max(m, num_(r[0])), num_(props.getProperty('productSeq'))) + 1;
+      props.setProperty('productSeq', String(next));   // ไม่ใช้รหัสซ้ำ เพราะออเดอร์เก่าอ้างถึงรหัสนี้
+      id = String(next);
+      let last = ids.length;                            // ต่อท้ายเมนูสุดท้าย (ข้ามแถวว่างที่มีแค่รูปแบบ/สูตร)
+      while (last > 0 && String(ids[last - 1][0]).trim() === '') last--;
+      row = last + 2;
+      if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 1);
+      sh.getRange(row, 1, 1, 13).setValues([[next, safe_(f.name), f.price, safe_(f.unit), 100, f.image, safe_(f.desc), safe_(f.category), sweetCell,
+        safe_(nameTr[0]), safe_(nameTr[1]), safe_((descTr || ['', ''])[0]), safe_((descTr || ['', ''])[1])]]);
+    } else {
+      row = productRow_(sh, id);
+      if (!row) throw new Error('ไม่พบเมนูนี้');
+      const put = (col, changed, v) => { if (changed) sh.getRange(row, col).setValue(v); };
+      put(2, f.name !== clean_(cur.name, 100), safe_(f.name));
+      put(3, f.price !== cur.price, f.price);
+      put(4, f.unit !== clean_(cur.unit, 60), safe_(f.unit));
+      put(6, f.image !== cur.image, f.image);
+      put(7, f.desc !== clean_(cur.desc, 300), safe_(f.desc));
+      put(8, f.category !== clean_(cur.category, 60), safe_(f.category));
+      put(9, f.sweet !== cur.sweetness.slice().sort((a, b) => a - b).join(', '), sweetCell);
+      if (nameTr) sh.getRange(row, 10, 1, 2).setValues([nameTr.map(safe_)]);
+      if (descTr && f.desc !== clean_(cur.desc, 300)) sh.getRange(row, 12, 1, 2).setValues([descTr.map(safe_)]);
+    }
+    if (newCat) {
+      const cs = ss_().getSheetByName(SH.CATEGORY);
+      if (cs) {
+        const n = cs.getLastRow() < 2 ? 0 : cs.getRange(2, 1, cs.getLastRow() - 1, 1).getValues().reduce((m, r) => Math.max(m, num_(r[0])), 0);
+        cs.appendRow([n + 1, safe_(f.category), safe_(catTr[0]), safe_(catTr[1])]);
+      }
+    }
+    SpreadsheetApp.flush();
+    return { id: id, isNew: isNew, image: f.image, translated: !nameTr || !!(nameTr[0] && nameTr[1]) };
+  } catch (e) {
+    if (up) { try { up.file.setTrashed(true); } catch (x) { /* ไม่เป็นไร */ } }
+    throw e;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** สถานะคำแปล: จำนวนเมนู/หมวดหมู่ที่ยังไม่มีคำแปล EN หรือ JA */
 function adminTranslationStatus(token) {
   requireAdmin_(token);
@@ -779,14 +921,17 @@ function loadCategories_() {
 function loadProducts_() {
   const sh = ss_().getSheetByName(SH.PRODUCT);
   if (!sh || sh.getLastRow() < 2) return [];
-  return readRows_(sh, 13)
+  const sc = statusCol_(sh, false);
+  const closed = r => { const v = sc ? String(r[sc - 1] || '').trim() : ''; return /^(เปิด|เปิดขาย|open)?$/i.test(v) ? '' : v; };
+  return readRows_(sh, Math.max(13, sc))
     .filter(r => String(r[0]).trim() !== '' && String(r[1]).trim() !== '')
     .map(r => ({
+      closed: closed(r), sheetStock: num_(r[4]),
       id: String(r[0]).trim(),
       name: String(r[1]).trim(),
       price: num_(r[2]),
       unit: String(r[3] || '').trim(),
-      stock: num_(r[4]),
+      stock: closed(r) ? 0 : num_(r[4]),   // เมนูที่ปิด = สั่งไม่ได้ เหมือนของหมด
       image: imageUrl_(String(r[5] || '').trim()),
       desc: String(r[6] || '').trim(),
       category: String(r[7] || '').trim(),
@@ -797,6 +942,18 @@ function loadProducts_() {
         ja: { name: String(r[10] || '').trim(), desc: String(r[12] || '').trim() }
       }
     }));
+}
+
+/** เลขคอลัมน์ "สถานะเมนู" (หาจากหัวตาราง ไม่ทับคอลัมน์ที่มีอยู่แล้ว) · create = สร้างถ้ายังไม่มี · คืน 0 ถ้าไม่มี */
+function statusCol_(sh, create) {
+  const head = sh.getRange(1, 1, 1, sh.getMaxColumns()).getValues()[0].map(x => String(x).trim());
+  const at = head.indexOf(PSTATE_HEADER);
+  if (at >= 0) return at + 1;
+  if (!create) return 0;
+  const col = Math.max(13, sh.getLastColumn()) + 1;
+  if (sh.getMaxColumns() < col) sh.insertColumnsAfter(sh.getMaxColumns(), col - sh.getMaxColumns());
+  sh.getRange(1, col).setValue(PSTATE_HEADER).setFontWeight('bold');
+  return col;
 }
 
 /** อ่านแถวข้อมูล (ตั้งแต่แถว 2) n คอลัมน์ — ถ้าชีตมีคอลัมน์น้อยกว่าจะเติมช่องว่างให้ */

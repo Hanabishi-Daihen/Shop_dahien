@@ -31,7 +31,7 @@
       myOrders: 'ออเดอร์ของฉัน', myOrdersHint: 'ออเดอร์ที่สั่งจากเครื่องนี้', myOrdersEmpty: 'ยังไม่มีออเดอร์ที่สั่งจากเครื่องนี้',
       refresh: 'รีเฟรช', reorder: 'สั่งอีกครั้ง', reordered: 'เพิ่มรายการเดิมลงตะกร้าแล้ว', reorderSome: 'บางเมนูหมดแล้ว เพิ่มเฉพาะที่ยังมี',
       reorderNone: 'เมนูในออเดอร์นี้หมดแล้ว', today: 'วันนี้', orderTotal: 'ยอดรวม {m}', viewMyOrders: 'ดูออเดอร์ของฉัน', loading: 'กำลังโหลด…',
-      staffNote: 'หมายเหตุจากร้าน:', cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
+      soldOut: 'หมดชั่วคราว', noIngr: 'วัตถุดิบหมด', staffNote: 'หมายเหตุจากร้าน:', cancelOrder: 'ยกเลิกออเดอร์', cancelTitle: 'ยกเลิกออเดอร์คิว #{q}?', cancelText: 'ยกเลิกแล้วจะกู้คืนไม่ได้ ถ้าต้องการต้องสั่งใหม่',
       cancelYes: 'ยกเลิกออเดอร์', cancelNo: 'ไม่ยกเลิก', cancelDone: 'ยกเลิกออเดอร์คิว #{q} แล้ว', cancelFailed: 'ยกเลิกไม่สำเร็จ',
       orders: 'ออเดอร์', tabMine: 'ของฉัน', tabAll: 'ภาพรวม', rgWeek: 'สัปดาห์นี้', rgToday: 'วันนี้',
       ovMenuWeek: 'สรุปเมนูสัปดาห์นี้', ovListWeek: 'ออเดอร์ทั้งหมดสัปดาห์นี้', ovEmptyWeek: 'สัปดาห์นี้ยังไม่มีออเดอร์', ovOrders: 'ออเดอร์', ovCups: 'แก้ว', ovPending: 'รอทำ', ovDone: 'เสร็จแล้ว',
@@ -65,7 +65,7 @@
       myOrders: 'My orders', myOrdersHint: 'Orders placed from this device', myOrdersEmpty: 'No orders from this device yet',
       refresh: 'Refresh', reorder: 'Order again', reordered: 'Added the same items to your cart', reorderSome: 'Some items are sold out — added the rest',
       reorderNone: 'All items in this order are sold out', today: 'Today', orderTotal: 'Total {m}', viewMyOrders: 'View my orders', loading: 'Loading…',
-      staffNote: 'Note from the shop:', cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
+      soldOut: 'Sold out', noIngr: 'Out of ingredients', staffNote: 'Note from the shop:', cancelOrder: 'Cancel order', cancelTitle: 'Cancel order #{q}?', cancelText: 'This cannot be undone. You will need to order again.',
       cancelYes: 'Cancel order', cancelNo: 'Keep order', cancelDone: 'Order #{q} cancelled', cancelFailed: 'Could not cancel',
       orders: 'Orders', tabMine: 'Mine', tabAll: 'Overview', rgWeek: 'This week', rgToday: 'Today',
       ovMenuWeek: 'This week\'s menu summary', ovListWeek: 'All orders this week', ovEmptyWeek: 'No orders yet this week', ovOrders: 'Orders', ovCups: 'Cups', ovPending: 'Waiting', ovDone: 'Ready',
@@ -99,7 +99,7 @@
       myOrders: '注文履歴', myOrdersHint: 'この端末からのご注文', myOrdersEmpty: 'この端末からの注文はまだありません',
       refresh: '更新', reorder: 'もう一度注文', reordered: '同じ商品をカートに追加しました', reorderSome: '一部の商品は売り切れのため、残りを追加しました',
       reorderNone: 'この注文の商品はすべて売り切れです', today: '今日', orderTotal: '合計 {m}', viewMyOrders: '注文履歴を見る', loading: '読み込み中…',
-      staffNote: 'お店からのお知らせ：', cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
+      soldOut: '売り切れ', noIngr: '材料切れ', staffNote: 'お店からのお知らせ：', cancelOrder: '注文をキャンセル', cancelTitle: '番号 #{q} の注文をキャンセルしますか？', cancelText: 'キャンセル後は元に戻せません。再度ご注文ください。',
       cancelYes: 'キャンセルする', cancelNo: 'キャンセルしない', cancelDone: '番号 #{q} の注文をキャンセルしました', cancelFailed: 'キャンセルできませんでした',
       orders: '注文', tabMine: '自分の注文', tabAll: '全体', rgWeek: '今週', rgToday: '今日',
       ovMenuWeek: '今週のメニュー集計', ovListWeek: '今週の注文一覧', ovEmptyWeek: '今週の注文はまだありません', ovOrders: '注文', ovCups: '杯', ovPending: '準備待ち', ovDone: '完成',
@@ -288,17 +288,20 @@
 
   // ✂〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰〰 การ์ดสินค้า ▰▱▰▱▰▱▰▱▰▱
   function badgeHtml(p) {
+    if (p.closed) return '<span class="pill pill-danger badge"><i class="fa-solid fa-ban"></i> ' + esc(closedText(p)) + '</span>';
     var b = S.settings.budget;
     if (!budgetOn()) return '';
     return p.price <= b ? '<span class="pill pill-ok badge"><i class="fa-solid fa-circle-check"></i> ' + esc(t('inBudget')) + '</span>'
                         : '<span class="pill pill-warn badge">' + esc(t('badge', { n: num(p.price - b) })) + '</span>';
   }
 
+  function closedText(p) { return t(p.closed === 'วัตถุดิบหมด' ? 'noIngr' : 'soldOut'); }
+
   function cardHtml(p) {
-    var pk = pick(p), open = S.settings.shopOpen, desc = pdesc(p);
+    var pk = pick(p), open = S.settings.shopOpen && !p.closed, desc = pdesc(p);
     var showDesc = desc && !(p.sweetness.length && /ความหวาน/.test(desc));
     var extra = budgetOn() && p.price > S.settings.budget;
-    var h = '<article class="card" data-id="' + esc(p.id) + '">' +
+    var h = '<article class="card' + (p.closed ? ' closed' : '') + '" data-id="' + esc(p.id) + '">' +
       '<div class="card-img"><img loading="lazy" src="' + esc(p.image || PLACEHOLDER) + '" alt="' + esc(pname(p)) + '" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER + '\'">' + badgeHtml(p) + '</div>' +
       '<div class="card-body">' +
       '<h3>' + esc(pname(p)) + '</h3>' + (showDesc ? '<p class="desc">' + esc(desc) + '</p>' : '') +
@@ -314,7 +317,7 @@
     h += '<div class="actions">' +
       '<div class="stepper"><button type="button" data-act="dec" aria-label="' + esc(t('dec')) + '"' + (pk.qty <= 1 ? ' disabled' : '') + '><i class="fa-solid fa-minus"></i></button>' +
       '<span>' + pk.qty + '</span><button type="button" data-act="inc" aria-label="' + esc(t('inc')) + '"' + (pk.qty >= Math.min(MAX_QTY, p.stock) ? ' disabled' : '') + '><i class="fa-solid fa-plus"></i></button></div>' +
-      '<button type="button" class="btn" data-act="add"' + (open ? '' : ' disabled') + '><i class="fa-solid fa-cart-plus"></i><span class="t">' + esc(t('addToCart')) + '</span></button>' +
+      '<button type="button" class="btn" data-act="add"' + (open ? '' : ' disabled') + '><i class="fa-solid fa-cart-plus"></i><span class="t">' + esc(p.closed ? closedText(p) : t('addToCart')) + '</span></button>' +
       '</div></div></article>';
     return h;
   }
@@ -728,7 +731,8 @@
     if (!silent) { S.loading = true; renderGrid(); }
     return run('getMenu').then(function (data) {
       S.settings = data.settings;
-      S.products = data.products;
+      S.products = data.products.filter(function (p) { return !p.closed; })
+        .concat(data.products.filter(function (p) { return p.closed; }));   // เมนูที่หมดไว้ท้ายรายการ
       S.categories = data.categories;
       S.byId = {}; S.catMap = {};
       S.products.forEach(function (p) { S.byId[p.id] = p; });
@@ -736,7 +740,7 @@
       if (S.cat && !S.catMap[S.cat]) S.cat = '';
       // ล้างรายการในตะกร้าที่เมนูหมด/ถูกลบไปแล้ว
       var before = S.cart.length;
-      S.cart = S.cart.filter(function (it) { return S.byId[it.id] && it.qty > 0; });
+      S.cart = S.cart.filter(function (it) { return S.byId[it.id] && !S.byId[it.id].closed && it.qty > 0; });
       if (S.cart.length !== before) { saveCart(); toast(t('removedSoldOut'), true); }
       S.loading = false;
       renderHero(); renderChips(); renderGrid(); renderCartBar(); renderMyBtn();

@@ -97,6 +97,10 @@
       .sweet button { font-size: 12px; }
     }
 
+    .card.closed .card-img img { filter: grayscale(1); opacity: .45; }
+    .card.closed h3, .card.closed .price-row, .card.closed .desc { opacity: .55; }
+    .card.closed .sweet, .card.closed .sweet-label, .card.closed .stepper { display: none; }
+    .card.closed .btn { background: #d9d2c9; color: #6b615a; opacity: 1; }
     .empty { text-align: center; color: var(--muted); padding: 60px 20px; grid-column: 1 / -1; }
     .empty i { font-size: 40px; opacity: .4; display: block; margin-bottom: 10px; }
 

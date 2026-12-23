@@ -361,7 +361,8 @@
       var args = Array.prototype.slice.call(arguments, 1);
       return new Promise(function (resolve, reject) {
         var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
-          if (/SESSION_EXPIRED/.test(errMsg(e))) { logout(true); reject(new Error('หมดเวลาเข้าสู่ระบบ กรุณาเข้าใหม่')); }
+          if (/(function not found|ไม่พบฟังก์ชัน)/i.test(errMsg(e))) reject(new Error('ไฟล์ Code.gs ที่ใช้งานอยู่เป็นเวอร์ชันเก่า — วาง Code.gs ล่าสุด บันทึก แล้ว Deploy เป็นเวอร์ชันใหม่ (ไม่พบ ' + fn + ')'));
+          else if (/SESSION_EXPIRED/.test(errMsg(e))) { logout(true); reject(new Error('หมดเวลาเข้าสู่ระบบ กรุณาเข้าใหม่')); }
           else reject(e);
         });
         r[fn].apply(r, args);
@@ -761,7 +762,10 @@
     function loadProducts(silent) {
       if (!silent) $('pdList').innerHTML = '<div class="empty"><i class="fa-solid fa-spinner fa-spin"></i>กำลังโหลด…</div>';
       return run('adminListProducts', A.token).then(function (r) { A.products = r.products; A.cats = r.categories; renderProducts(); })
-        .catch(function (e) { toast(errMsg(e), true); });
+        .catch(function (e) {
+          if (A.products) return toast(errMsg(e), true);
+          $('pdList').innerHTML = '<div class="empty"><i class="fa-solid fa-triangle-exclamation"></i>' + esc(errMsg(e)) + '<br><button type="button" class="btn btn-sm" data-pretry style="margin-top:12px">ลองใหม่</button></div>';
+        });
     }
     function renderProducts() {
       if (!A.products) return;
@@ -800,7 +804,7 @@
       }).catch(function (err) { toast(errMsg(err), true); })
         .then(function () { delete A.busy['p' + p.id]; renderProducts(); });
     });
-    $('pdList').addEventListener('click', function (e) { var b = e.target.closest('[data-pedit]'); if (b) editProduct(productOf(b)); });
+    $('pdList').addEventListener('click', function (e) { if (e.target.closest('[data-pretry]')) return loadProducts(); var b = e.target.closest('[data-pedit]'); if (b) editProduct(productOf(b)); });
     $('btnAddProduct').addEventListener('click', function () { if (A.products) editProduct(null); });
 
     /** ย่อรูปให้ด้านยาวไม่เกิน 800px ก่อนอัปโหลด (PNG/WebP เก็บพื้นหลังโปร่งใสไว้) */
